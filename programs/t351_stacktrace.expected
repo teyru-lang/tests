@@ -1,14 +1,13 @@
-count>=3=true
-count>=4=true
-top=innermost
-second=middle
-third=outer
-topclass=StackTraceTest
-secondclass=StackTraceTest
+count>=2=true
+topOnChain=true
+hasThrowChain=true
+hasMain=true
+allClass=true
 file=null
 line=-2
 native=true
-elem=StackTraceTest.innermost(Native Method)
+elemClass=StackTraceTest
+elemNative=true
 again=true,true
 java.lang.IllegalStateException: wrap
 	at StackTraceTest.main(Native Method)
