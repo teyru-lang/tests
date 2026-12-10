@@ -1,1 +1,1 @@
-windows  # POSIX-only dlopen of libngtcp2/libssl; mingw-w64 ships neither, so this program cannot be linked for this target
+windows  # POSIX-only dlopen of libngtcp2/libssl; mingw-w64 ships neither, so it links but refuses by name at run time
