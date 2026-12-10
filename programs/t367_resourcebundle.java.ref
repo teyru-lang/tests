@@ -1,0 +1,127 @@
+// The Java this case was taken from, run by the JDK that produced the
+// .expected file beside it:
+//
+//   cp tests/programs/t367_resourcebundle.java.ref /tmp/T367.java
+//   javac -d /tmp/out /tmp/T367.java
+//   java -Duser.language=en -Duser.country=US -cp /tmp/out T367
+//
+// (in a working directory /tmp/out is on the classpath and the program
+// writes its .properties files there and removes them again).
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.List;
+import java.util.Locale;
+import java.util.MissingResourceException;
+import java.util.ResourceBundle;
+
+/* java.util.ResourceBundle over .properties files in the working directory:
+   country-specific, language-only and root lookup through the parent chain,
+   unicode escapes, missing-key and missing-bundle exceptions, and
+   getStringArray's ClassCastException for a properties value. This is the
+   same program as t367_resourcebundle.java.ref; .expected is what OpenJDK
+   21.0.11+10 printed for it (run with -Duser.language=en -Duser.country=US
+   and the files beside the class, which both twins write and remove).
+   The default locale's own fallback is not asserted: it is the machine's,
+   and no bundle for it is created here, so every assertion is the same
+   under any default -- the requested chain or the root always wins first. */
+public class T367 {
+  static void p(String s) {
+    System.out.println(s);
+  }
+
+  static void write(String name, String text) throws Exception {
+    Files.writeString(Path.of(name), text);
+  }
+
+  static void clean() throws Exception {
+    Files.delete(Path.of("t367msgs.properties"));
+    Files.delete(Path.of("t367msgs_de.properties"));
+    Files.delete(Path.of("t367msgs_de_DE.properties"));
+    Files.delete(Path.of("t367rootonly.properties"));
+  }
+
+  public static void main(String[] a) throws Exception {
+    cleanQuiet();
+    write("t367msgs.properties",
+      "greet=Hello root\nonlyRoot=rootOnly\nuni=caf\\u00e9 \\u20ac\narr=one\n");
+    write("t367msgs_de.properties", "greet=Hallo de\nonlyDe=deOnly\n");
+    write("t367msgs_de_DE.properties", "greet=Hallo DE\n");
+    write("t367rootonly.properties", "greet=Root only\n");
+
+    ResourceBundle de = ResourceBundle.getBundle("t367msgs", new Locale("de", "DE"));
+    p("deDE.greet=" + de.getString("greet"));
+    p("deDE.onlyDe=" + de.getString("onlyDe"));
+    p("deDE.onlyRoot=" + de.getString("onlyRoot"));
+    p("deDE.uni=" + de.getString("uni"));
+    p("deDE.locale=" + de.getLocale());
+    p("deDE.containsRoot=" + de.containsKey("onlyRoot"));
+    p("deDE.containsNope=" + de.containsKey("nope"));
+
+    ResourceBundle deAt = ResourceBundle.getBundle("t367msgs", new Locale("de", "AT"));
+    p("deAT.greet=" + deAt.getString("greet"));
+    p("deAT.locale=" + deAt.getLocale());
+
+    ResourceBundle root = ResourceBundle.getBundle("t367rootonly", Locale.forLanguageTag("es-ES"));
+    p("root.greet=" + root.getString("greet"));
+    p("root.locale=[" + root.getLocale() + "]");
+
+    List<String> keys = new ArrayList<String>();
+    Enumeration<String> e = de.getKeys();
+    while (e.hasMoreElements()) {
+      keys.add(e.nextElement());
+    }
+    Collections.sort(keys);
+    String joined = "";
+    for (int i = 0; i < keys.size(); i++) {
+      if (i > 0) {
+        joined = joined + ",";
+      }
+      joined = joined + keys.get(i);
+    }
+    p("deDE.keys=" + joined);
+
+    try {
+      de.getString("nope");
+      p("missingKey=no-throw");
+    } catch (MissingResourceException ex) {
+      p("missingKey.class=" + ex.getClass().getSimpleName());
+      p("missingKey.msg=" + ex.getMessage());
+      p("missingKey.key=" + ex.getKey());
+      p("missingKey.className=" + ex.getClassName());
+    }
+
+    try {
+      ResourceBundle.getBundle("t367nosuchbase", Locale.US);
+      p("missingBundle=no-throw");
+    } catch (MissingResourceException ex) {
+      p("missingBundle.class=" + ex.getClass().getSimpleName());
+      p("missingBundle.msg=" + ex.getMessage());
+      p("missingBundle.key=[" + ex.getKey() + "]");
+      p("missingBundle.className=" + ex.getClassName());
+    }
+
+    try {
+      de.getStringArray("greet");
+      p("array=no-throw");
+    } catch (ClassCastException ex) {
+      p("array.class=" + ex.getClass().getName());
+    }
+
+    clean();
+  }
+
+  static void cleanQuiet() {
+    String[] names = { "t367msgs.properties", "t367msgs_de.properties",
+      "t367msgs_de_DE.properties", "t367rootonly.properties" };
+    for (String n : names) {
+      try {
+        Files.delete(Path.of(n));
+      } catch (Exception ex) {
+      }
+    }
+  }
+}

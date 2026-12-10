@@ -1,0 +1,8 @@
+first: status=200 body=[echo:one]
+ticket-stored: true tp-stored: true ticket-bit: 1
+second: status=200 body=[echo:two]
+early: attempted=1 accepted=1 rejected=0
+server-seen: GET /second body=[two]
+third: status=200 body=[echo:three]
+served: 3
+done

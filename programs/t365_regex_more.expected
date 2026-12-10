@@ -1,0 +1,84 @@
+1 [[:alpha:]]+ / alpha -> 0-5:alpha;
+2 [[:alnum:]]+ / alnum -> 0-5:alnum;
+3 [[:digit:]]+ / abc -> none
+4 [[:space:]]+ / xyz -> none
+5 [[:upper:]]+ / abc -> none
+6 [[:lower:]]+ / lower -> 0-5:lower;
+7 [[:punct:]]+ / : -> 0-1::;
+8 [[:cntrl:]]+ / abx -> none
+9 [[:xdigit:]]+ / d -> 0-1:d;
+10 [[:graph:]]+ / graph -> 0-5:graph;
+11 [[:print:]]+ / print -> 0-5:print;
+12 [[:^alpha:]]+ / :^ -> 0-2::^;
+13 [^[:alpha:]]+ / a12 -> 1-3:12;
+14 \p{Alpha}+ / ab1e -> 0-2:ab;3-4:e;
+15 \p{Alnum}+ / a1! -> 0-2:a1;
+16 \p{Space}+ / a \t b -> 1-4: \t ;
+17 \p{Upper}+ / ABc -> 0-2:AB;
+18 \p{Lower}+ / abC -> 0-2:ab;
+19 \p{Punct}+ / a!?b -> 1-3:!?;
+20 \p{Cntrl}+ / a\u0001\u0002b -> 1-3:\u0001\u0002;
+21 \p{XDigit}+ / 9Fz -> 0-2:9F;
+22 \p{Graph}+ / ab c -> 0-2:ab;3-4:c;
+23 \p{Print}+ / ab1 -> 0-3:ab1;
+24 \p{Blank}+ / a \tb -> 1-3: \t;
+25 [\p{Lu}\p{Ll}]+ / aB1 -> 0-2:aB;
+26 [[:alpha:]123]+ / a1 -> 0-2:a1;
+27 \R / a\nb -> 1-2:\n;
+28 \R / a\rb -> 1-2:\r;
+29 \R / a\r\nb -> 1-3:\r\n;
+30 \R+ / a\n\nb -> 1-3:\n\n;
+31 \R+ / a\r\n\r\nb -> 1-5:\r\n\r\n;
+32 \R / a\u0085b -> 1-2:\u0085;
+33 \R / a\u2028b -> 1-2:\u2028;
+34 \R / a\u2029b -> 1-2:\u2029;
+35 a\Rb / a\r\nb -> 0-4:a\r\nb;
+36 \R\n / \r\n -> 0-2:\r\n;
+37 \G\w+ / abc def -> 0-3:abc;
+38 \G. / ab -> 0-1:a;1-2:b;
+39 \G\d+ / 123 456 -> 0-3:123;
+40 \Gabc / abc -> 0-3:abc;
+41 \Gabc / xabc -> none
+42 a\G / a -> none
+43 \X / a\u0301b -> 0-2:a\u0301;2-3:b;
+44 \X+ / e\u0301x -> 0-3:e\u0301x;
+45 \X / \ud83d\ude00\u0301b -> 0-3:\ud83d\ude00\u0301;3-4:b;
+46 \X / \r\n -> 0-2:\r\n;
+47 \X / \u0301a -> 0-1:\u0301;1-2:a;
+48 \X / a\u0301\u0302b -> 0-3:a\u0301\u0302;3-4:b;
+49 \X\u0301 / a\u0301 -> none
+50 \p{IsLatin}+ / ab\u00e9\u03b1 -> 0-3:ab\u00e9;
+51 \p{Script=Greek}+ / a\u03b1\u03b2b -> 1-3:\u03b1\u03b2;
+52 \p{sc=Greek} / \u03b1 -> 0-1:\u03b1;
+53 \p{IsCyrillic}+ / a\u0431\u0432b -> 1-3:\u0431\u0432;
+54 \p{IsHebrew}+ / a\u05d0\u05d1b -> 1-3:\u05d0\u05d1;
+55 \p{IsArabic}+ / a\u0627\u0628b -> 1-3:\u0627\u0628;
+56 \p{IsHan}+ / a\u4e2d\u6587b -> 1-3:\u4e2d\u6587;
+57 \p{IsHiragana}+ / a\u3042\u3044b -> 1-3:\u3042\u3044;
+58 \p{IsKatakana}+ / a\u30a2\u30a4b -> 1-3:\u30a2\u30a4;
+59 \p{IsLatn} / A -> 0-1:A;
+60 \p{Script=Han} / \u4e2d -> 0-1:\u4e2d;
+61 [\p{IsLatin}]+ / ab\u03b1 -> 0-2:ab;
+62 \P{IsLatin}+ / \u03b1\u03b2ab -> 0-2:\u03b1\u03b2;
+63 \p{IsKlingon} -> refused: Unknown character property name {IsKlingon} near index 12
+64 \p{Script=Klingon} -> refused: Unknown Unicode property {name=<script>, value=<Klingon>} near index 17
+65 \p{Latin} -> refused: Unknown character property name {Latin} near index 8
+66 \01 / \u0001 -> 0-1:\u0001;
+67 \012 / \n -> 0-1:\n;
+68 \0123 / S -> 0-1:S;
+69 \0777 / ?7 -> 0-2:?7;
+70 \0400 /  0 -> 0-2: 0;
+71 \0101 / A -> 0-1:A;
+72 [\012]+ / \n\n -> 0-2:\n\n;
+73 \0 -> refused: Illegal octal escape sequence near index 2
+74 \0abc -> refused: Illegal octal escape sequence near index 2
+75 [\0] -> refused: Illegal octal escape sequence near index 3
+G matches1=true 0-3:abc matches2=false null find=false null
+G find=true 0-3:abc matches=false null find2=true 4-7:def
+G lookingAt=true 0-3:abc find=false null
+G lookingAt2=true 0-2:ab find2=true 2-4:cd
+G reset find1=true 0-3:abc find2=true 0-3:abc
+G replaceAll=##
+lookingAt bc on abc=false
+lookingAt ab on abc=true
+total=75

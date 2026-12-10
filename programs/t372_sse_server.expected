@@ -1,0 +1,14 @@
+frame -> [event: tick\r\nid: 7\r\nretry: 1500\r\ndata: a\r\ndata: b\r\n\r\n]
+bare-frame -> [data: only-data\r\n\r\n]
+event1 -> type=greeting data=[hello\nworld] id=1 retryMs=2500
+event2 -> type=tick data=[{}] id=42 retryMs=-1
+event3 -> type=message data=[] id=42 retryMs=-1
+eof -> null
+last-id=42 retry=2500
+reconnect-data -> data: after-reconnect
+reconnect-blank -> []
+request -> GET /events HTTP/1.1
+reconnect-last-event-id -> 42
+bad-id -> IllegalArgumentException
+served=2
+done

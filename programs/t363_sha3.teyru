@@ -1,0 +1,120 @@
+/* SHA3 via MessageDigest, same program as t363_sha3.java.ref (javac 21), except semicolons and throws.
+   Output is t363_sha3.expected, the JDK answers: empty, abc, each rate
+   filled and straddled, multi-block, byte-at-a-time, slices, rate splits. */
+package teyru
+
+class T363 {
+  static void p(String s) {
+    System.out.println(s)
+  }
+
+  static String hex(byte[] bs) {
+    StringBuilder sb = new StringBuilder()
+    for (int i = 0 : i < bs.length : i++) {
+      int v = bs[i] & 0xFF
+      sb.append("0123456789abcdef".charAt(v >> 4))
+      sb.append("0123456789abcdef".charAt(v & 0xF))
+    }
+    return sb.toString()
+  }
+
+  static byte[] msg(int n) {
+    String alpha = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    byte[] out = new byte[n]
+    for (int i = 0 : i < n : i++) {
+      out[i] = (byte) alpha.charAt(i % 62)
+    }
+    return out
+  }
+
+  static final String[] ALGS = { "SHA3-224", "SHA3-256", "SHA3-384", "SHA3-512" }
+  static final int[] RATES = { 144, 136, 104, 72 }
+
+  static MessageDigest md(String alg) {
+    return MessageDigest.getInstance(alg)
+  }
+
+  static void all(String label, byte[] data) {
+    for (int i = 0 : i < ALGS.length : i++) {
+      p(label + " " + ALGS[i] + " " + hex(md(ALGS[i]).digest(data)))
+    }
+  }
+
+  public static void main(String[] args) {
+    String[] names = { "SHA3-224", "sha3-224", "SHA3-256", "Sha3-384", "SHA3-512", "sHa3-512" }
+    for (int i = 0 : i < names.length : i++) {
+      MessageDigest d = md(names[i])
+      p("name " + names[i] + " -> " + d.getAlgorithm() + " " + d.getDigestLength())
+    }
+    all("empty", new byte[0])
+    all("one", msg(1))
+    all("abc", "abc".getBytes())
+    for (int r = 0 : r < RATES.length : r++) {
+      int rate = RATES[r]
+      all("len" + (rate - 1), msg(rate - 1))
+      all("len" + rate, msg(rate))
+      all("len" + (rate + 1), msg(rate + 1))
+      all("len" + (2 * rate - 1), msg(2 * rate - 1))
+      all("len" + (2 * rate), msg(2 * rate))
+    }
+    all("1000", msg(1000))
+    byte[] data = msg(500)
+    for (int i = 0 : i < ALGS.length : i++) {
+      String alg = ALGS[i]
+      MessageDigest d = md(alg)
+      for (int k = 0 : k < data.length : k++) {
+        d.update(data[k])
+      }
+      p("bytes " + alg + " " + hex(d.digest()))
+      d = md(alg)
+      int at = 0
+      while (at < data.length) {
+        int take = 3
+        if (at + take > data.length) {
+          take = data.length - at
+        }
+        d.update(data, at, take)
+        at = at + take
+      }
+      p("slices " + alg + " " + hex(d.digest()))
+      int[] cuts = { 0, 1, 71, 72, 73, 103, 104, 105, 135, 136, 137, 143, 144, 145, 287, 288, 289, 500 }
+      d = md(alg)
+      for (int c = 0 : c < cuts.length - 1 : c++) {
+        d.update(data, cuts[c], cuts[c + 1] - cuts[c])
+      }
+      p("rate-splits " + alg + " " + hex(d.digest()))
+      p("oneshot " + alg + " " + hex(md(alg).digest(data)))
+    }
+    MessageDigest d = md("SHA3-256")
+    d.update("abc".getBytes())
+    p("pending " + hex(d.digest()))
+    p("after digest " + hex(d.digest()))
+    d.update("abc".getBytes())
+    d.reset()
+    d.update("abc".getBytes())
+    p("reset " + hex(d.digest()))
+    MessageDigest e = md("SHA3-512")
+    byte[] out = new byte[64]
+    int n = e.digest(out, 0, 64)
+    p("into buf " + n + " " + hex(out))
+    e = md("SHA3-224")
+    byte[] out2 = new byte[40]
+    n = e.digest(out2, 9, 31)
+    p("into buf at 9 " + n + " " + hex(out2))
+    try {
+      md("sha3-256").digest(new byte[4], 0, 4)
+      p("short accepted")
+    } catch (DigestException ex) {
+      p("short " + ex.getMessage())
+    }
+    String[] bad = { "SHA3224", "SHA3", "SHAKE128", "SHAKE256", "SHA3-512/256", "SHA3-256 " }
+    for (int i = 0 : i < bad.length : i++) {
+      try {
+        md(bad[i])
+        p("bad [" + bad[i] + "] accepted")
+      } catch (NoSuchAlgorithmException ex) {
+        p("bad [" + bad[i] + "] " + ex.getMessage())
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+before=false
+running=true
+after=false
+hasSamples=true
+hasSelf=true
+hasBusy=true
+classNamed=true
+dumpAgain=true

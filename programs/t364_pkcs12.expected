@@ -1,0 +1,38 @@
+modernLen=3580
+legacyLen=3422
+modernSize=1
+modernAlias=leaf
+modernSerialHex=2002
+modernChainLen=2
+modernChain1Subject=CN=Teyru Test CA, O=Teyru Tests, C=US
+modernKeyMatches=true
+modernWrongKeyPass=refused
+modernWrongStorePass=refused
+type=PKCS12
+containsLeaf=true
+containsBogus=false
+isKeyLeaf=true
+isCertLeaf=false
+chain0Subject=CN=leaf.test, O=Teyru Tests, C=US
+leafSubject=CN=leaf.test, O=Teyru Tests, C=US
+leafIssuer=CN=Teyru Test CA, O=Teyru Tests, C=US
+caSerialHex=1001
+notBeforeMillis=1796919384000
+notAfterMillis=2112279384000
+san=2:leaf.test
+san=2:www.leaf.test
+keyAlg=RSA
+keyBits=2048
+reloadedSize=2
+reloadedCopySubject=CN=leaf.test, O=Teyru Tests, C=US
+reloadedChainLen=2
+reloadedKeyMatches=true
+legacySize=1
+legacyAlias=leaf
+legacySerialHex=2002
+legacyChainLen=2
+legacyChain1Subject=CN=Teyru Test CA, O=Teyru Tests, C=US
+legacyKeyMatches=true
+legacyWrongKeyPass=refused
+legacyWrongStorePass=refused
+garbagePkcs12=refused

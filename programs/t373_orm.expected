@@ -1,0 +1,22 @@
+insert ada: 1 id=1
+insert grace: 2 id=2
+found ada: 1,ada,36,2.5,true,ACTIVE
+found grace: 2,grace,85,3.25,false,PAUSED
+missing: null
+update: 1
+after update: 1,ada lovelace,37,2.5,false,ACTIVE
+all count: 2
+all[0]: 1,ada lovelace
+all[1]: 2,grace
+inactive count: 2
+seniors count: 1
+senior[0]: grace
+paused count: 1
+delete grace: 1
+deleted grace: null
+delete again: 0
+left count: 1
+left[0]: 1,ada lovelace
+no id: no @Id field in NoId; exactly one field must carry @Id
+bad row: field 'payload' of BadRow has unsupported type java.lang.Object for ORM mapping (supported: String, int, long, double, boolean and enum types)
+cleaned: true

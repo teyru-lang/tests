@@ -1,0 +1,157 @@
+import teyru.*
+
+// The SSE server half, exercised by lib/65's own client in-process.
+//
+// There is no .java.ref for this case and there cannot be one: the JDK has no
+// Server-Sent Events endpoint to run the twin against. The .expected file is
+// therefore hand-derived from the frames below, each expectation named at the
+// thing it comes from:
+//
+//   * frame() encodes event:, id:, retry: and one data: line per line of a
+//     multi-line data value, blank line last, CRLF throughout -- printed here
+//     escaped so the frame stays on one output line
+//   * a comment frame is dispatched as nothing: the client's first event is
+//     the greeting the server sent after it, multi-line data and all, and it
+//     arrives before the server sends anything else (the server waits for
+//     the client's acknowledgement flag, which is what makes "flushed per
+//     event" an observation rather than a hope)
+//   * a plain send carries no event:/id:/retry: fields, so the client reads
+//     type "message", the standing last event ID, and retryMs -1
+//   * an id carrying a line break is refused server-side with
+//     IllegalArgumentException and nothing of that frame reaches the client:
+//     the next event read is the empty-data one sent after it
+//   * an empty data value still dispatches, with data == ""
+//   * the server closing the stream ends the client with null
+//   * a reconnecting raw client shows the server the Last-Event-ID header it
+//     sent, readable off the connection, and reads one event back
+class SseScript implements Runnable {
+  private SseServer server
+  volatile boolean clientGotFirst = false
+  volatile String requestLine = ""
+  volatile String reconnectLastEventId = ""
+  volatile String badId = ""
+  int served = 0
+
+  public SseScript(SseServer server) {
+    this.server = server
+  }
+
+  public void run() {
+    try {
+      serveFirst()
+      served++
+      serveReconnect()
+      served++
+    } catch (Exception e) {
+      // Nothing is printed from here: this runs on its own thread, and a
+      // server that could not speak its script leaves the client reading an
+      // ended stream, which is what the client's own lines then say.
+    } finally {
+      server.close()
+    }
+  }
+
+  private void serveFirst() {
+    SseServerConnection conn = server.accept()
+    requestLine = conn.getRequestLine()
+    conn.comment("warmup")
+    conn.send("greeting", "hello\nworld", "1", 2500L)
+    // Hold the rest until the client has read the greeting: if send did not
+    // flush, next() on the client would wait and this loop would run out.
+    for (int i = 0 : i < 1000 && clientGotFirst == false : i++) {
+      try {
+        Thread.sleep(5)
+      } catch (InterruptedException e) {}
+    }
+    conn.send("tick", "{}", "42")
+    try {
+      conn.send("bad", "nope", "bad\nid")
+      badId = "<sent>"
+    } catch (IllegalArgumentException e) {
+      badId = e.getClass().getSimpleName()
+    }
+    conn.send("")
+    conn.close()
+  }
+
+  private void serveReconnect() {
+    SseServerConnection conn = server.accept()
+    reconnectLastEventId = conn.getLastEventId()
+    conn.send("after-reconnect")
+    conn.close()
+  }
+}
+
+class T372SseServer {
+  public static void main(String[] args) throws Exception {
+    String frame = SseServerConnection.frame("tick", "a\nb", "7", 1500L)
+    System.out.println("frame -> [" + escaped(frame) + "]")
+    String bare = SseServerConnection.frame("", "only-data", "", -1L)
+    System.out.println("bare-frame -> [" + escaped(bare) + "]")
+
+    SseServer server = new SseServer(0)
+    SseScript script = new SseScript(server)
+    Thread serving = new Thread(script, "sse-server-script")
+    serving.start()
+    String base = "http://127.0.0.1:" + server.getLocalPort()
+
+    EventSource source = new EventSource(base + "/events")
+    show("event1", source.next())
+    script.clientGotFirst = true
+    show("event2", source.next())
+    show("event3", source.next())
+    System.out.println("eof -> " + source.next())
+    System.out.println("last-id=" + source.getLastEventId() + " retry=" + source.getRetryMs())
+    source.close()
+
+    // A reconnect in raw form: the header is the whole point, so it is
+    // written by hand where the client can be seen writing it.
+    Socket raw = new Socket("127.0.0.1", server.getLocalPort(), 5000)
+    raw.setSoTimeout(5000)
+    raw.getOutputStream().write("GET /events HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: text/event-stream\r\nLast-Event-ID: 42\r\n\r\n")
+    raw.getOutputStream().flush()
+    SocketInputStream in = raw.getInputStream()
+    String line = in.readLine()
+    while (line != null && line.length() > 0) {
+      line = in.readLine()
+    }
+    String dataLine = in.readLine()
+    System.out.println("reconnect-data -> " + dataLine)
+    String blank = in.readLine()
+    System.out.println("reconnect-blank -> [" + blank + "]")
+    raw.close()
+
+    serving.join(10000)
+    System.out.println("request -> " + script.requestLine)
+    System.out.println("reconnect-last-event-id -> " + script.reconnectLastEventId)
+    System.out.println("bad-id -> " + script.badId)
+    System.out.println("served=" + script.served)
+    server.close()
+    System.out.println("done")
+  }
+
+  static void show(String label, SseEvent ev) {
+    if (ev == null) {
+      System.out.println(label + " -> <null>")
+      return
+    }
+    System.out.println(label + " -> type=" + ev.type + " data=[" + escaped(ev.data) + "] id=" + ev.id + " retryMs=" + ev.retryMs)
+  }
+
+  // CR, LF and the joining newline are shown escaped so each printed line
+  // stays on the one output line the .expected file compares.
+  static String escaped(String s) {
+    StringBuilder b = new StringBuilder()
+    for (int i = 0 : i < s.length() : i++) {
+      char c = s.charAt(i)
+      if (c == '\n') {
+        b.append("\\n")
+      } else if (c == '\r') {
+        b.append("\\r")
+      } else {
+        b.append(c)
+      }
+    }
+    return b.toString()
+  }
+}

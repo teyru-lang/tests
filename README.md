@@ -66,7 +66,18 @@ the same way:
 
 | File | Read by | Meaning |
 |---|---|---|
-| `
+| `known-failures.txt` | both | `<case> <work item> <reason>`: this case fails today and `Wn` is going to fix it |
+| `<part>/<case>.skip` | both | the platforms the case cannot run on: `windows`, `darwin/arm64`, or `!linux` for the one platform it *can*; everything after `#` is the reason |
+| `jdk-diff-allow.txt` | `TestJDKDiff` | `<case> <kind> <work item> <reason>`: a difference from the JDK that is decided, or that Java cannot express; `kind` is `java` when javac rejects the printed Java and `out` when the two answers differ |
+
+A case listed in `known-failures.txt` that **passes** fails the run, so an entry
+cannot outlive the bug it describes: when the work item lands, the entry is
+deleted with it. The same is true of `jdk-diff-allow.txt`: an entry whose case
+now agrees with the JDK fails the run. Neither file accepts an entry without a
+reason, and `jdk-diff-allow.txt` accepts no entry without a work item or an
+explicit `none` -- a difference nobody has looked at is not a difference that
+has been accepted.
+
 ## A test that lands before its code
 
 The tests repository is a submodule, so a test pushed here is *in the suite* the
@@ -83,17 +94,6 @@ arrives -- a listed case that passes fails the run -- so the entry cannot outliv
 the gap it describes. The alternative, a test left on a branch, is worse: the suite
 is the thing that tells us a change is correct, and a test nobody runs tells us
 nothing.
-known-failures.txt` | both | `<case> <work item> <reason>`: this case fails today and `Wn` is going to fix it |
-| `<part>/<case>.skip` | both | the platforms the case cannot run on: `windows`, `darwin/arm64`, or `!linux` for the one platform it *can*; everything after `#` is the reason |
-| `jdk-diff-allow.txt` | `TestJDKDiff` | `<case> <kind> <work item> <reason>`: a difference from the JDK that is decided, or that Java cannot express; `kind` is `java` when javac rejects the printed Java and `out` when the two answers differ |
-
-A case listed in `known-failures.txt` that **passes** fails the run, so an entry
-cannot outlive the bug it describes: when the work item lands, the entry is
-deleted with it. The same is true of `jdk-diff-allow.txt`: an entry whose case
-now agrees with the JDK fails the run. Neither file accepts an entry without a
-reason, and `jdk-diff-allow.txt` accepts no entry without a work item or an
-explicit `none` -- a difference nobody has looked at is not a difference that
-has been accepted.
 
 ## Layout
 

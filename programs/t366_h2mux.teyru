@@ -1,0 +1,340 @@
+import teyru.*
+
+// HTTP/2 multiplexing in one program: a Teyru h2 server on its own thread, a
+// multiplexed Teyru h2 client on the main one, over a real socket.
+//
+// There is no .java.ref twin for this program and none is claimed: the JDK's
+// HttpClient speaks HTTP/2 but not this API (openStream/awaitStream over one
+// connection with a reader thread demultiplexing by stream id), so no JDK
+// program says what these lines should be. The expectations are derived from
+// the wire rules instead -- RFC 7540 (streams, flow control, trailers,
+// RST_STREAM) -- and the port is bound (0) rather than chosen, and never
+// printed, so two runs read the same.
+//
+// Past the multiplexing exercise proper, the tail of the program pins the
+// connection-error discipline, each case deterministic over loopback: an
+// HPACK table-size update that shrinks to 0 and legitimately raises again;
+// a handler that throws unchecked, failing only its stream; a raw peer
+// that ends a response mid-body (the client must fail, not return the
+// partial body) and then serves the same client a fresh connection; a
+// raw peer announcing an oversize frame; and a HEADERS on stream 0 sent
+// to the real server, answered with GOAWAY.
+//
+// What is exercised, in order: three streams opened before any is awaited,
+// the middle one delayed by its handler, so the third answers first; a
+// 200000-byte body in each direction, crossing the 65535 default window
+// several times with WINDOW_UPDATEs carrying it; request trailers the
+// handler reads and response trailers it sets; and a client reset of the
+// middle stream, which fails only that stream while its neighbours and a
+// later sequential request on the same connection still answer.
+class MuxEcho implements Http2Handler {
+  public Http2Response handle(Http2Request r) {
+    Http2Response res = new Http2Response()
+    if (r.path.equals("/boom")) {
+      throw new RuntimeException("boom")
+    }
+    if (r.path.equals("/slow")) {
+      // The delay is the point: this stream's answer thread sleeps while
+      // the server's reader loop and the other answer threads carry on, so
+      // the client sees the third stream answer before this one.
+      Thread.sleep(1200)
+    }
+    if (r.path.equals("/large")) {
+      res.header("X-Req-Len", String.valueOf(r.bodyBytes.length))
+      res.body = r.body
+      return res
+    }
+    if (r.path.equals("/trailers")) {
+      res.header("X-Req-Trailer", r.trailer("x-check"))
+      res.trailer("X-Resp-Trailer", "resp-" + r.trailer("x-check"))
+      res.body = "trailer=" + r.trailer("x-check") + " body=[" + r.body + "]"
+      return res
+    }
+    res.body = r.method + " " + r.path
+    return res
+  }
+}
+
+class MuxTask implements Runnable {
+  private Http2Server server
+
+  public MuxTask(Http2Server server) {
+    this.server = server
+  }
+
+  public void run() {
+    server.serve()
+  }
+}
+
+// RawBadTask is a hostile raw peer for the tail cases. On the first
+// connection it answers HEADERS and a partial DATA with no END_STREAM,
+// then closes -- a truncated body the client must refuse. On the second
+// (the client's redial) it answers properly, stays open for the client's
+// next stream on that same connection, and there announces a frame
+// larger than the advertised 16384 before closing. Staying open matters:
+// closing right after the good answer would RST the socket with the
+// client's SETTINGS ack unread, and the reset can discard the reply
+// before the client's reader thread is scheduled to read it. Framing
+// goes through Http2Connection; only the lies are raw.
+class RawBadTask implements Runnable {
+  private ServerSocket listener
+
+  public RawBadTask(ServerSocket listener) {
+    this.listener = listener
+  }
+
+  public void run() {
+    try {
+      byte[] statusOnly = new byte[1]
+      statusOnly[0] = (byte) 136
+      // First connection: truncated body, then close.
+      Socket s1 = listener.accept()
+      s1.setSoTimeout(5000)
+      Http2Connection c1 = rawConn(s1)
+      int id1 = readHeaders(c1)
+      c1.writeFrame(1, 4, id1, statusOnly)
+      c1.writeFrame(0, 0, id1, "partial".getBytes())
+      s1.close()
+      // Second connection: a good answer, then the oversize announcement
+      // on the next stream of the same connection.
+      Socket s2 = listener.accept()
+      s2.setSoTimeout(5000)
+      Http2Connection c2 = rawConn(s2)
+      int id2 = readHeaders(c2)
+      c2.writeFrame(1, 4, id2, statusOnly)
+      c2.writeFrame(0, 1, id2, "recovered".getBytes())
+      int id3 = readHeaders(c2)
+      byte[] head = new byte[9]
+      head[1] = (byte) 64
+      head[2] = (byte) 1
+      head[8] = (byte) id3
+      s2.getOutputStream().write(head, 0, 9)
+      s2.getOutputStream().flush()
+      s2.close()
+    } catch (Exception e) {
+      // A failed case surfaces on the client side as a timeout; this
+      // thread simply stops being a peer.
+    }
+  }
+
+  // rawConn reads the client preface and answers with our SETTINGS, the
+  // server's half of the opening exchange.
+  private Http2Connection rawConn(Socket s) throws Exception {
+    byte[] preface = new byte[24]
+    s.getInputStream().readFully(preface, 0, 24)
+    Http2Connection c = new Http2Connection(s)
+    c.writeSettings()
+    return c
+  }
+
+  // readHeaders reads frames until a HEADERS lands and answers its
+  // stream id; SETTINGS are applied (and acked), WINDOW_UPDATEs for the
+  // good answer are skipped over.
+  private int readHeaders(Http2Connection c) throws Exception {
+    int streamId = 1
+    boolean gotHeaders = false
+    while (gotHeaders == false) {
+      Http2Frame f = c.readFrame()
+      if (f == null) {
+        gotHeaders = true
+      } else if (f.type == 4) {
+        c.applySettings(f)
+      } else if (f.type == 1) {
+        streamId = f.streamId
+        gotHeaders = true
+      }
+    }
+    return streamId
+  }
+}
+
+class Main {
+  public static void main(String[] args) throws Exception {
+    // Both ends fragment HEADERS at 24 bytes, so every header block above
+    // also crosses CONTINUATION frames on its multiplexed stream.
+    Http2Server server = new Http2Server(0, new MuxEcho()).headerFragmentSize(24)
+    int port = server.getPort()
+    String base = "http://127.0.0.1:" + port
+
+    Thread serving = new Thread(new MuxTask(server), "h2-mux-server")
+    serving.start()
+
+    Http2Client client = Http2Client.newHttp2Client().connectTimeout(5000).headerFragmentSize(24)
+
+    // Three streams in flight at once on one connection. Awaiting the third
+    // first returns while the delayed middle stream is still pending, which
+    // is the interleaving: answers are matched by stream id, not by order.
+    Http2Stream s1 = client.openStream(HttpClientRequest.of("GET", base + "/one"))
+    Http2Stream s2 = client.openStream(HttpClientRequest.of("GET", base + "/slow"))
+    Http2Stream s3 = client.openStream(HttpClientRequest.of("GET", base + "/three"))
+    Http2MuxResponse r3 = s3.await()
+    boolean slowPending = s2.isDone() == false
+    Http2MuxResponse r1 = s1.await()
+    Http2MuxResponse r2 = s2.await()
+    System.out.println("mux one -> " + r1.statusCode() + " [" + r1.body() + "]")
+    System.out.println("mux three -> " + r3.statusCode() + " [" + r3.body() + "] slow pending when three landed=" + slowPending)
+    System.out.println("mux slow -> " + r2.statusCode() + " [" + r2.body() + "]")
+
+    // A body well past the 65535 window, echoed: the request crosses on
+    // WINDOW_UPDATEs from the server, the answer on WINDOW_UPDATEs from the
+    // client's reader. The checksum is over the pattern sent, recomputed
+    // over the pattern received.
+    String block = "0123456789abcdefghijklmnopqrstuvwxyz"
+    StringBuilder sb = new StringBuilder()
+    for (int i = 0 : i < 5556 : i++) {
+      sb.append(block)
+    }
+    String big = sb.toString()
+    long want = 0
+    for (int i = 0 : i < big.length() : i++) {
+      want = want + big.charAt(i)
+    }
+    Http2Stream ls = client.openStream(HttpClientRequest.of("POST", base + "/large").body(big))
+    Http2MuxResponse lr = ls.await()
+    long got = 0
+    for (int i = 0 : i < lr.body().length() : i++) {
+      got = got + lr.body().charAt(i)
+    }
+    System.out.println("large -> " + lr.statusCode() + " req-len=" + lr.header("x-req-len") +
+      " body-len=" + lr.body().length() + " checksum-equal=" + (got == want))
+
+    // Trailers both ways: the client's X-Check arrives after its body, the
+    // handler reads it, echoes it as a header, and answers with a trailer
+    // of its own, which the client reads off the response as a trailer.
+    List<String> trailers = new ArrayList<String>()
+    trailers.add("X-Check")
+    trailers.add("t366")
+    Http2Stream ts = client.openStream(HttpClientRequest.of("POST", base + "/trailers").body("payload"), trailers)
+    Http2MuxResponse tr = ts.await()
+    System.out.println("trailers -> " + tr.statusCode() + " [" + tr.body() + "] req-trailer=" +
+      tr.header("x-req-trailer") + " resp-trailer=" + tr.trailer("x-resp-trailer"))
+
+    // Resetting the middle stream fails only it: its neighbours answer, its
+    // own await throws the reset's code (8, CANCEL), and the connection
+    // carries a plain sequential request afterwards.
+    Http2Stream a = client.openStream(HttpClientRequest.of("GET", base + "/one"))
+    Http2Stream b = client.openStream(HttpClientRequest.of("GET", base + "/slow"))
+    Http2Stream c = client.openStream(HttpClientRequest.of("GET", base + "/three"))
+    b.reset()
+    Http2MuxResponse ra = a.await()
+    String resetOutcome = "none"
+    try {
+      b.await()
+    } catch (Http2ProtocolException e) {
+      resetOutcome = "Http2ProtocolException code=" + e.code
+    }
+    Http2MuxResponse rc = c.await()
+    System.out.println("reset neighbours -> [" + ra.body() + "] [" + rc.body() + "] reset stream -> " + resetOutcome)
+
+    HttpClientResponse after = client.send(HttpClientRequest.of("GET", base + "/one"))
+    System.out.println("sequential after reset -> " + after.statusCode() + " [" + after.body() + "]")
+
+    client.ping()
+    System.out.println("ping ack ok")
+
+    // HPACK dynamic table size updates: shrink to 0, raise to 100, shrink
+    // again, and raise again. The raise is above the previously chosen
+    // capacity (0) but below the advertised 4096, so it is legal; a
+    // decoder that conflates the two refuses it. A fresh decoder asked
+    // for 4097 has a real complaint.
+    Hpack hpack = new Hpack()
+    byte[] shrink = new byte[1]
+    shrink[0] = (byte) 32
+    byte[] raise = new byte[2]
+    raise[0] = (byte) 63
+    raise[1] = (byte) 69
+    hpack.decode(shrink)
+    hpack.decode(raise)
+    hpack.decode(shrink)
+    hpack.decode(raise)
+    System.out.println("hpack resize -> shrink to 0 and raise again ok")
+    String hpackOverOutcome = "none"
+    try {
+      byte[] over = new byte[3]
+      over[0] = (byte) 63
+      over[1] = (byte) 226
+      over[2] = (byte) 31
+      new Hpack().decode(over)
+    } catch (Http2ProtocolException e) {
+      hpackOverOutcome = "Http2ProtocolException code=" + e.code
+    }
+    System.out.println("hpack resize above advertised -> " + hpackOverOutcome)
+
+    // A handler's unchecked exception resets only its own stream
+    // (INTERNAL_ERROR); the connection and its next request carry on.
+    String boomOutcome = "none"
+    try {
+      client.send(HttpClientRequest.of("GET", base + "/boom"))
+    } catch (Http2ProtocolException e) {
+      boomOutcome = "Http2ProtocolException code=" + e.code
+    }
+    System.out.println("handler runtime -> " + boomOutcome)
+    HttpClientResponse afterBoom = client.send(HttpClientRequest.of("GET", base + "/one"))
+    System.out.println("after handler runtime -> " + afterBoom.statusCode() + " [" + afterBoom.body() + "]")
+
+    // A peer that closes mid-body: the await fails instead of returning
+    // the partial body as a success, and the same client then dials a
+    // fresh connection to the same authority and is answered. A peer
+    // announcing an oversize frame fails the same way by code.
+    ServerSocket rawListener = new ServerSocket(0)
+    String rawBase = "http://127.0.0.1:" + rawListener.getLocalPort()
+    Thread rawThread = new Thread(new RawBadTask(rawListener), "h2-raw-bad")
+    rawThread.start()
+    Http2Client rawClient = Http2Client.newHttp2Client().connectTimeout(5000)
+    String truncOutcome = "none"
+    try {
+      rawClient.send(HttpClientRequest.of("GET", rawBase + "/trunc"))
+    } catch (Http2ProtocolException e) {
+      truncOutcome = "Http2ProtocolException code=" + e.code
+    }
+    System.out.println("truncated body -> " + truncOutcome)
+    HttpClientResponse recovered = rawClient.send(HttpClientRequest.of("GET", rawBase + "/ok"))
+    System.out.println("redial after fatal -> " + recovered.statusCode() + " [" + recovered.body() + "]")
+    String oversizeOutcome = "none"
+    try {
+      rawClient.send(HttpClientRequest.of("GET", rawBase + "/big"))
+    } catch (Http2ProtocolException e) {
+      oversizeOutcome = "Http2ProtocolException code=" + e.code
+    }
+    System.out.println("oversize frame -> " + oversizeOutcome)
+    rawThread.join()
+    rawListener.close()
+    rawClient.close()
+
+    client.close()
+
+    // HEADERS on stream 0 to the real server (now that the multiplexed
+    // client has released the one connection the server serves at a
+    // time): a PROTOCOL_ERROR connection error, answered with GOAWAY,
+    // and the server goes on to serve a fresh client connection.
+    Socket rawSock = new Socket("127.0.0.1", port)
+    rawSock.setSoTimeout(5000)
+    rawSock.getOutputStream().write("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n")
+    rawSock.getOutputStream().flush()
+    Http2Connection rawConn = new Http2Connection(rawSock)
+    rawConn.writeSettings()
+    byte[] statusOnly = new byte[1]
+    statusOnly[0] = (byte) 136
+    rawConn.writeFrame(1, 5, 0, statusOnly)
+    int stream0Code = -1
+    int reads = 0
+    while (reads < 10 && stream0Code < 0) {
+      Http2Frame gf = rawConn.readFrame()
+      if (gf != null && gf.type == 7 && gf.payload.length >= 6) {
+        stream0Code = ((gf.payload[4] & 255) << 8) | (gf.payload[5] & 255)
+      }
+      reads = reads + 1
+    }
+    System.out.println("stream0 HEADERS -> goaway code=" + stream0Code)
+    rawSock.close()
+    HttpClientResponse resumed = client.send(HttpClientRequest.of("GET", base + "/one"))
+    System.out.println("redial after stream0 -> " + resumed.statusCode() + " [" + resumed.body() + "]")
+
+    client.close()
+    server.close()
+    serving.join()
+    System.out.println("server thread alive after join=" + serving.isAlive())
+    System.out.println("done")
+  }
+}

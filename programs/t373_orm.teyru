@@ -1,0 +1,148 @@
+/* The mini-ORM of lib/82_orm.teyru over the SQLite JDBC subset.
+ *
+ * There is no JDK twin for this program: the JDK ships java.sql but no
+ * annotation entity mapping of this shape, and the SQLite driver itself
+ * has no JDK twin either, so the same code compiled by javac fails at run
+ * time. The .expected beside this file is therefore hand-derived from the
+ * operations below -- a fresh temporary database, rowids 1 and 2 assigned
+ * in insert order, and the reads the mapper documents -- and its header
+ * says so. No path is printed, so the expectation holds anywhere.
+ *
+ * The entity carries every mapped kind: a String renamed by @Column, an
+ * int, a double, a boolean and an enum by name, under an @Id long. The
+ * second row is false/PAUSED, so the round trip proves both values cross
+ * the INTEGER 0/1 and TEXT name columns as themselves, not as defaults. */
+enum Status {
+  ACTIVE, PAUSED
+}
+
+@Table("people")
+class Person {
+  @Id
+  long id
+
+  @Column("full_name")
+  String name
+
+  int age
+  double score
+  boolean active
+  Status status
+
+  public Person() {}
+
+  public Person(String name, int age, double score, boolean active, Status status) {
+    this.name = name
+    this.age = age
+    this.score = score
+    this.active = active
+    this.status = status
+  }
+}
+
+// No @Id: building its mapper is refused, naming the class.
+class NoId {
+  String name
+
+  public NoId() {}
+}
+
+// An unsupported field type: building its mapper is refused, naming it.
+@Table("bad_rows")
+class BadRow {
+  @Id
+  long id
+
+  Object payload
+
+  public BadRow() {}
+}
+
+class OrmTest {
+  public static void main(String[] args) {
+    Path dir = Files.createTempDirectory("teyru-t373")
+    Path db = dir.resolve("test.db")
+
+    Connection c = DriverManager.getConnection("jdbc:sqlite:" + db.toString())
+    Orm orm = new Orm(c)
+    Mapper<Person> people = orm.forClass(Person.class)
+
+    people.createTable()
+    // IF NOT EXISTS: a second createTable is a no-op, not an error.
+    people.createTable()
+
+    Person ada = new Person("ada", 36, 2.5, true, Status.ACTIVE)
+    Person grace = new Person("grace", 85, 3.25, false, Status.PAUSED)
+    System.out.println("insert ada: " + people.insert(ada) + " id=" + ada.id)
+    System.out.println("insert grace: " + people.insert(grace) + " id=" + grace.id)
+
+    // The round trip: every field comes back as it went in, the @Column
+    // rename included.
+    Person found = people.findById(ada.id)
+    System.out.println("found ada: " + found.id + "," + found.name + "," + found.age + "," +
+      found.score + "," + found.active + "," + found.status)
+    Person graceBack = people.findById(grace.id)
+    System.out.println("found grace: " + graceBack.id + "," + graceBack.name + "," + graceBack.age + "," +
+      graceBack.score + "," + graceBack.active + "," + graceBack.status)
+    System.out.println("missing: " + people.findById(999))
+
+    // Update writes the entity's fields back to its row.
+    found.name = "ada lovelace"
+    found.age = 37
+    found.active = false
+    System.out.println("update: " + people.update(found))
+    Person again = people.findById(ada.id)
+    System.out.println("after update: " + again.id + "," + again.name + "," + again.age + "," +
+      again.score + "," + again.active + "," + again.status)
+
+    // findAll is in @Id order.
+    List<Person> all = people.findAll()
+    System.out.println("all count: " + all.size())
+    for (int i = 0 : i < all.size() : i++) {
+      Person p = all.get(i)
+      System.out.println("all[" + i + "]: " + p.id + "," + p.name)
+    }
+
+    // findWhere binds its parameters: a boolean against the 0/1 column
+    // (ada's update turned active off, so grace is the only active=false
+    // row left besides the one just changed -- both are), an int bound
+    // above the age column, and an enum bound by name.
+    List<Person> inactive = people.findWhere("active = ?", false)
+    System.out.println("inactive count: " + inactive.size())
+    List<Person> seniors = people.findWhere("WHERE age > ?", 40)
+    System.out.println("seniors count: " + seniors.size())
+    for (int i = 0 : i < seniors.size() : i++) {
+      System.out.println("senior[" + i + "]: " + seniors.get(i).name)
+    }
+    List<Person> paused = people.findWhere("status = ?", Status.PAUSED)
+    System.out.println("paused count: " + paused.size())
+
+    // Delete removes grace's row; the other row stays.
+    System.out.println("delete grace: " + people.deleteById(grace.id))
+    System.out.println("deleted grace: " + people.findById(grace.id))
+    System.out.println("delete again: " + people.deleteById(grace.id))
+    List<Person> left = people.findAll()
+    System.out.println("left count: " + left.size())
+    System.out.println("left[0]: " + left.get(0).id + "," + left.get(0).name)
+
+    // Unmappable classes are refused when the mapper is built, naming the
+    // field or class at fault.
+    try {
+      orm.<NoId> forClass(NoId.class)
+      System.out.println("no id: accepted")
+    } catch (IllegalArgumentException e) {
+      System.out.println("no id: " + e.getMessage())
+    }
+    try {
+      orm.<BadRow> forClass(BadRow.class)
+      System.out.println("bad row: accepted")
+    } catch (IllegalArgumentException e) {
+      System.out.println("bad row: " + e.getMessage())
+    }
+
+    c.close()
+    Files.delete(db)
+    Files.delete(dir)
+    System.out.println("cleaned: " +!Files.exists(dir))
+  }
+}

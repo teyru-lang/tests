@@ -1,0 +1,159 @@
+// The Java this case was taken from, run by the JDK that produced the
+// .expected file beside it:
+//
+//   cp tests/programs/t371_filelock.java.ref /tmp/T371FileLock.java
+//   javac -d /tmp/out /tmp/T371FileLock.java
+//   java -cp /tmp/out T371FileLock
+//
+// What the JDK and the Teyru runtime agree on here is the in-process
+// contract: a second lock or tryLock over a region this process already
+// locks -- through the same channel or a second channel on the same file --
+// throws OverlappingFileLockException, release frees the region (and a
+// second release is a no-op), closing the channel ends its locks, and the
+// mode and closed answers are the channel exceptions. What they cannot
+// agree on, and what this case therefore does not print, is a lock taken
+// against another process (the JDK's ranged locks grant disjoint ranges
+// there; Teyru's whole-file flock refuses or waits on the whole file) and
+// a disjoint range in this process (likewise refused whole-file here).
+
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+
+class T371FileLock {
+  static String describe(FileLock lock) {
+    return "pos=" + lock.position() + " size=" + lock.size() + " shared=" + lock.isShared() + " valid=" + lock.isValid();
+  }
+
+  public static void main(String[] a) throws Exception {
+    Path p = Path.of("t371.tmp");
+    FileChannel seed = FileChannel.open(p, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+    seed.write(java.nio.ByteBuffer.wrap("0123456789".getBytes()));
+    seed.close();
+
+    FileChannel fc1 = FileChannel.open(p, StandardOpenOption.READ, StandardOpenOption.WRITE);
+    FileChannel fc2 = FileChannel.open(p, StandardOpenOption.READ, StandardOpenOption.WRITE);
+
+    FileLock lock1 = fc1.lock();
+    System.out.println("lock1 -> " + describe(lock1) + " sameChannel=" + (lock1.channel() == fc1));
+
+    try {
+      fc1.tryLock();
+      System.out.println("sameTryLock -> <locked>");
+    } catch (Exception e) {
+      System.out.println("sameTryLock -> " + e.getClass().getSimpleName());
+    }
+    try {
+      fc2.tryLock();
+      System.out.println("otherTryLock -> <locked>");
+    } catch (Exception e) {
+      System.out.println("otherTryLock -> " + e.getClass().getSimpleName());
+    }
+    try {
+      fc2.lock();
+      System.out.println("otherLock -> <locked>");
+    } catch (Exception e) {
+      System.out.println("otherLock -> " + e.getClass().getSimpleName());
+    }
+    try {
+      fc2.tryLock(0L, 5L, false);
+      System.out.println("otherTryLockBounded -> <locked>");
+    } catch (Exception e) {
+      System.out.println("otherTryLockBounded -> " + e.getClass().getSimpleName());
+    }
+    try {
+      fc1.tryLock(-1L, 0L, false);
+      System.out.println("negPos -> <locked>");
+    } catch (Exception e) {
+      System.out.println("negPos -> " + e.getClass().getSimpleName());
+    }
+    try {
+      fc1.tryLock(0L, -1L, false);
+      System.out.println("negSize -> <locked>");
+    } catch (Exception e) {
+      System.out.println("negSize -> " + e.getClass().getSimpleName());
+    }
+
+    lock1.release();
+    System.out.println("releasedValid=" + lock1.isValid());
+    try {
+      lock1.release();
+      System.out.println("releaseAgain -> ok valid=" + lock1.isValid());
+    } catch (Exception e) {
+      System.out.println("releaseAgain -> " + e.getClass().getSimpleName());
+    }
+
+    FileLock lock2 = fc2.tryLock();
+    System.out.println("afterReleaseTryLock -> " + describe(lock2));
+    lock2.release();
+
+    FileLock shared1 = fc1.tryLock(0L, 0L, true);
+    System.out.println("sharedLock -> " + describe(shared1));
+    try {
+      fc2.tryLock(0L, 0L, true);
+      System.out.println("sharedOtherTryLock -> <locked>");
+    } catch (Exception e) {
+      System.out.println("sharedOtherTryLock -> " + e.getClass().getSimpleName());
+    }
+    shared1.release();
+
+    FileLock bounded = fc1.lock(5L, 3L, false);
+    System.out.println("boundedLock -> " + describe(bounded));
+    try {
+      fc2.lock(5L, 3L, false);
+      System.out.println("boundedOtherLock -> <locked>");
+    } catch (Exception e) {
+      System.out.println("boundedOtherLock -> " + e.getClass().getSimpleName());
+    }
+    bounded.release();
+
+    FileChannel ro = FileChannel.open(p, StandardOpenOption.READ);
+    try {
+      ro.tryLock();
+      System.out.println("roExclTryLock -> <locked>");
+    } catch (Exception e) {
+      System.out.println("roExclTryLock -> " + e.getClass().getSimpleName());
+    }
+    try {
+      ro.lock();
+      System.out.println("roExclLock -> <locked>");
+    } catch (Exception e) {
+      System.out.println("roExclLock -> " + e.getClass().getSimpleName());
+    }
+    FileLock roShared = ro.tryLock(0L, 0L, true);
+    System.out.println("roSharedLock -> " + describe(roShared));
+    roShared.release();
+    ro.close();
+
+    FileChannel wo = FileChannel.open(p, StandardOpenOption.WRITE);
+    try {
+      wo.tryLock(0L, 0L, true);
+      System.out.println("woSharedTryLock -> <locked>");
+    } catch (Exception e) {
+      System.out.println("woSharedTryLock -> " + e.getClass().getSimpleName());
+    }
+    FileLock woLock = wo.tryLock();
+    System.out.println("woExclLock -> " + describe(woLock));
+    woLock.release();
+    wo.close();
+
+    FileLock closing = fc1.lock();
+    fc1.close();
+    System.out.println("closedLockValid=" + closing.isValid());
+    try {
+      fc1.tryLock();
+      System.out.println("closedTryLock -> <locked>");
+    } catch (Exception e) {
+      System.out.println("closedTryLock -> " + e.getClass().getSimpleName());
+    }
+
+    FileLock lock3 = fc2.tryLock();
+    System.out.println("afterCloseTryLock -> " + describe(lock3));
+    lock3.release();
+    fc2.close();
+
+    System.out.println("deleted=" + Files.deleteIfExists(p));
+  }
+}

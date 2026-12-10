@@ -1,0 +1,63 @@
+epoch Wed Dec 31 19:00:00 EST 1969
+epoch f 69 11 31 3 19 0 0 0
+spring Sun Mar 14 03:30:00 EDT 2021
+spring f 121 2 14 0 3 30 0
+before Wed Dec 31 18:59:59 EST 1969
+before f 69 11 31 3 18 59 59
+day before epoch Tue Dec 30 19:00:00 EST 1969
+new year utc Thu Dec 31 19:00:00 EST 2020
+setTime Sun Mar 14 03:30:00 EDT 2021 1615707000000
+ctor Sun Mar 14 03:30:05 EDT 2021 1615707005000
+ctor norm Tue Feb 02 02:31:30 EST 2021
+setters Sat Jan 15 10:05:07 EST 2022 1642259107000
+cmp 0 -1 true true true false 13
+from 5 1970-01-01T00:00:00.005Z
+consts 0 1 2 3 4 5 5 6 7 8 9 10 11 12 13 14 15 16 17 1 7 0 1 1 0
+instance tz America/New_York
+cal f 1 2021 2 14 73 1 2 12 3 0 3 3 30 0 123 -18000000 3600000
+winter Thu Jan 14 19:00:00 EST 2021 19 -18000000 0
+epoch cal 1969 11 31 4 19
+before cal 1969 11 31 18 59 59 999
+jan1 woy 1 1 6 Fri Jan 01 10:00:00 EST 2021
+dec31 woy 1 5 6 Fri Dec 31 10:00:00 EST 2021
+jan31 woy 6 6 Sun Jan 31 10:00:00 EST 2021
+set year Mon Mar 14 03:30:00 EDT 2022 1647243000000
+set hour pm Sun Mar 14 17:30:00 EDT 2021 1615757400000
+set hod after hour Sun Mar 14 15:30:00 EDT 2021
+set dow Wed Mar 17 03:30:00 EDT 2021
+set doy Sat Apr 10 03:30:00 EDT 2021
+set woy Sun May 09 03:30:00 EDT 2021
+set wom Sun Feb 28 03:30:00 EST 2021
+set dowim Mon Mar 01 03:30:00 EST 2021
+set6 Sun Mar 14 03:30:05 EDT 2021 1615707005007
+lenient feb31 Wed Mar 03 12:00:00 EST 2021
+lenient month12 Fri Jan 14 03:30:00 EST 2022 1642149000000
+lenient min90 Sun Mar 14 04:30:00 EDT 2021
+lenient date0 Sun Feb 28 03:30:00 EST 2021
+lenient month-1 Mon Dec 14 03:30:00 EST 2020
+lenient ms1500 Sun Mar 14 03:30:01 EDT 2021 1615707001500
+lenient ms-1 Sun Mar 14 03:29:59 EDT 2021 1615706999999
+strict month get IAE
+strict month ms IAE
+strict feb31 IAE
+strict hour12 IAE
+strict valid Mon Jun 14 03:30:00 EDT 2021 1623655800000
+add month clamp Sun Feb 28 12:00:00 EST 2021
+add year clamp Sun Feb 28 12:00:00 EST 2021
+add date dst Sun Mar 14 12:00:00 EDT 2021 1615737600000
+add hod dst Sun Mar 14 13:00:00 EDT 2021 1615741200000
+add ampm Sun Mar 14 13:30:00 EDT 2021 1615743000000
+add hour Sun Mar 14 14:30:00 EDT 2021 1615746600000
+add woy Sun Mar 21 03:30:00 EDT 2021
+add month back Sun Feb 28 12:00:00 EST 2021
+add sec90 Sun Mar 14 03:31:30 EDT 2021
+greg ctor Sun Mar 14 03:30:05 EDT 2021 1615707005000 2021 1
+greg utc 1970 0 1 0
+leap true false false true
+tz id Asia/Taipei 28800000 -18000000
+tz unknown GMT
+tz offset -14400000 -18000000
+tz default America/New_York
+utc epoch Thu Jan 01 00:00:00 UTC 1970
+utc cal 1970 0 UTC
+taipei Sun Mar 14 15:30:00 CST 2021

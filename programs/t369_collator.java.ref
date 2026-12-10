@@ -1,0 +1,166 @@
+// The Java this case was taken from, run by the JDK that produced the
+// .expected file beside it:
+//
+//   cp tests/programs/t369_collator.java.ref /tmp/Col.java
+//   javac -d /tmp/out /tmp/Col.java
+//   java -Duser.language=en -Duser.country=US -cp /tmp/out Col
+//
+// The class is named Col; javac wants the file named after it.
+
+import java.text.Collator;
+import java.util.Locale;
+
+class Col {
+  static int sg(int r) {
+    if (r < 0) return -1;
+    if (r > 0) return 1;
+    return 0;
+  }
+
+  static void p(String k, Object v) {
+    System.out.println(k + " = " + v);
+  }
+
+  static void cmp(Collator c, String a, String b) {
+    p("cmp[" + a + "|" + b + "]", sg(c.compare(a, b)));
+  }
+
+  static void section(Collator c, String name) {
+    System.out.println("-- " + name + " strength=" + c.getStrength());
+  }
+
+  public static void main(String[] args) {
+    p("const.PRIMARY", Collator.PRIMARY);
+    p("const.SECONDARY", Collator.SECONDARY);
+    p("const.TERTIARY", Collator.TERTIARY);
+    p("const.IDENTICAL", Collator.IDENTICAL);
+    p("const.NO_DECOMPOSITION", Collator.NO_DECOMPOSITION);
+    p("const.CANONICAL_DECOMPOSITION", Collator.CANONICAL_DECOMPOSITION);
+    p("const.FULL_DECOMPOSITION", Collator.FULL_DECOMPOSITION);
+
+    Collator c = Collator.getInstance(Locale.US);
+    p("strength.default", c.getStrength());
+    p("decomposition.default", c.getDecomposition());
+    p("strength.getInstance()", Collator.getInstance().getStrength());
+
+    section(c, "tertiary");
+    String[][] pairs = {
+      { "resume", "r\u00e9sum\u00e9" }, { "Resume", "resume" }, { "RESUME", "resume" },
+      { "abc", "abd" }, { "", "a" }, { "a", "aa" }, { "Z", "z" }, { "a", "A" }, { "A", "a" },
+      { "\u00e9", "e" }, { "\u00c9", "\u00e9" }, { "\u00e8", "\u00e9" }, { "\u00ea", "\u00e9" },
+      { "\u00e4", "ae" }, { "\u00e4", "a" }, { "\u00df", "ss" }, { "SS", "\u00df" },
+      { "\u00df", "\u1e9e" }, { "\u00e6", "ae" }, { "\u00c6", "\u00e6" },
+      { "\u0153", "oe" }, { "\u0152", "\u0153" }, { "\u00fe", "th" },
+      { "\u00f8", "o" }, { "\u00d8", "o" }, { "\u0142", "l" }, { "\u0111", "d" },
+      { "\u0127", "h" }, { "\u0131", "i" }, { "\u017f", "s" }, { "\ufb00", "ff" },
+      { "\u0133", "ij" }, { "\u0132", "\u0133" }, { "co-op", "coop" },
+      { "a b", "ab" }, { "a b", "a-b" }, { "a.b", "ab" }, { "a,b", "ab" },
+      { "don't", "dont" }, { "http://x", "httpx" }, { "10", "2" }, { "a10", "a2" },
+      { "1", "a" }, { "sm\u00f8r", "smor" }, { "\u0153uvre", "oeuvre" },
+      { "\u00c6sop", "aesop" }, { "naive", "na\u00efve" }, { "a1", "a2" },
+      { " ", "" }, { "a-", "a" }, { "a.", "a" }, { "e\u0301", "\u00e9" },
+      { "\u01ce", "a" }, { "\u01cd", "\u01ce" }
+    };
+    for (int i = 0; i < pairs.length; i++) {
+      cmp(c, pairs[i][0], pairs[i][1]);
+    }
+
+    c.setStrength(Collator.PRIMARY);
+    section(c, "primary");
+    String[][] primaryPairs = {
+      { "\u00e9", "e" }, { "\u00e9", "\u00e8" }, { "a", "A" }, { "\u00c4", "a" },
+      { "\u00df", "ss" }, { "\u00e6", "ae" }, { "co-op", "coop" }, { "a b", "ab" },
+      { "resume", "r\u00e9sum\u00e9" }, { "\u00f8", "o" }, { "\ufb00", "ff" },
+      { "\u0131", "i" }, { "\u00fe", "th" }, { "", " " }
+    };
+    for (int i = 0; i < primaryPairs.length; i++) {
+      cmp(c, primaryPairs[i][0], primaryPairs[i][1]);
+    }
+    p("equals.primary", c.equals("\u00e9", "e"));
+
+    c.setStrength(Collator.SECONDARY);
+    section(c, "secondary");
+    String[][] secondaryPairs = {
+      { "\u00e9", "e" }, { "\u00e9", "\u00e8" }, { "\u00e8", "\u00ea" },
+      { "\u00e1", "\u00e0" }, { "\u00e0", "\u0103" }, { "\u0103", "\u00e2" },
+      { "\u00e5", "\u00e4" }, { "\u00e4", "\u00e3" }, { "\u00e3", "\u0101" },
+      { "\u00ea", "\u00eb" }, { "\u00eb", "\u0113" }, { "\u0113", "\u0115" },
+      { "\u0115", "\u0117" }, { "\u0117", "\u0119" }, { "\u0119", "\u011b" },
+      { "Resume", "resume" }, { "a", "A" }, { "co-op", "coop" },
+      { "a b", "a-b" }, { " ", "-" }, { "\u00e4", "a" }, { "\u00c5", "a" },
+      { "\u00e9", "\u00ea" }, { "\u00ff", "\u00fd" }, { "\u00e7", "c" }
+    };
+    for (int i = 0; i < secondaryPairs.length; i++) {
+      cmp(c, secondaryPairs[i][0], secondaryPairs[i][1]);
+    }
+
+    c.setStrength(Collator.IDENTICAL);
+    section(c, "identical");
+    String[][] identicalPairs = {
+      { "a", "a" }, { "\u00e9", "e\u0301" }, { "\u00e1", "a\u0301" },
+      { "\u00e9", "e" }, { "\u00df", "\u00df" }, { "co-op", "coop" },
+      { "e\u0301", "\u00e9" }
+    };
+    for (int i = 0; i < identicalPairs.length; i++) {
+      cmp(c, identicalPairs[i][0], identicalPairs[i][1]);
+    }
+
+    c.setStrength(Collator.TERTIARY);
+    p("equals.same", c.equals("resume", "resume"));
+    p("equals.case", c.equals("resume", "Resume"));
+    p("key.source", c.getCollationKey("abc").getSourceString());
+    p("key.cmp", sg(c.getCollationKey("abc").compareTo(c.getCollationKey("abd"))));
+    c.setDecomposition(Collator.FULL_DECOMPOSITION);
+    p("decomposition.full", c.getDecomposition());
+    c.setDecomposition(Collator.NO_DECOMPOSITION);
+    try {
+      c.setStrength(9);
+      p("strength.bad", "accepted");
+    } catch (IllegalArgumentException e) {
+      p("strength.bad", "IllegalArgumentException");
+    }
+    try {
+      c.setDecomposition(9);
+      p("decomposition.bad", "accepted");
+    } catch (IllegalArgumentException e) {
+      p("decomposition.bad", "IllegalArgumentException");
+    }
+    p("strength.afterBad", c.getStrength());
+
+    String[] words = {
+      "r\u00e9sum\u00e9", "resume", "Resume", "zebra", "\u00c4pfel", "apple",
+      "\u00e6ther", "aether", "\u00f8ya", "oya", "\u00df", "ss", "10", "2", "co-op", "coop"
+    };
+    for (int i = 0; i < words.length; i++) {
+      for (int j = 0; j + 1 < words.length - i; j++) {
+        if (c.compare(words[j], words[j + 1]) > 0) {
+          String t = words[j];
+          words[j] = words[j + 1];
+          words[j + 1] = t;
+        }
+      }
+    }
+    String joined = "";
+    for (int i = 0; i < words.length; i++) {
+      if (i > 0) joined = joined + "|";
+      joined = joined + words[i];
+    }
+    p("sorted", joined);
+
+    System.out.println("-- latin range");
+    for (int cp = 0xC0; cp <= 0x17F; cp++) {
+      if (!Character.isLetter(cp)) continue;
+      String s = "" + (char) cp;
+      String low = s.toLowerCase();
+      c.setStrength(Collator.PRIMARY);
+      int pl = sg(c.compare(s, low));
+      int pa = sg(c.compare(s, "a"));
+      int pz = sg(c.compare(s, "z"));
+      c.setStrength(Collator.TERTIARY);
+      int tl = sg(c.compare(s, low));
+      c.setStrength(Collator.SECONDARY);
+      int sc = sg(c.compare(s, "c"));
+      System.out.println(Integer.toHexString(cp).toUpperCase() + " Pl=" + pl + " Tl=" + tl + " Pa=" + pa + " Pz=" + pz + " Sc=" + sc);
+    }
+  }
+}

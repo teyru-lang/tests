@@ -1,0 +1,124 @@
+// The Java this case was taken from, run by the JDK that produced the
+// .expected file beside it:
+//
+//   cp tests/programs/t370_breakiter.java.ref /tmp/Brk.java
+//   javac -d /tmp/out /tmp/Brk.java
+//   java -Duser.language=en -Duser.country=US -cp /tmp/out Brk
+//
+// The class is named Brk; javac wants the file named after it.
+
+import java.text.BreakIterator;
+import java.util.Locale;
+
+class Brk {
+  static BreakIterator get(int kind) {
+    if (kind == 1) return BreakIterator.getCharacterInstance(Locale.US);
+    if (kind == 2) return BreakIterator.getWordInstance(Locale.US);
+    return BreakIterator.getSentenceInstance(Locale.US);
+  }
+
+  static String bounds(int kind, String s) {
+    BreakIterator bi = get(kind);
+    bi.setText(s);
+    String out = "" + bi.first();
+    int b = bi.next();
+    while (b != BreakIterator.DONE) {
+      out = out + "," + b;
+      b = bi.next();
+    }
+    return out;
+  }
+
+  static String revBounds(int kind, String s) {
+    BreakIterator bi = get(kind);
+    bi.setText(s);
+    String out = "" + bi.last();
+    int b = bi.previous();
+    while (b != BreakIterator.DONE) {
+      out = out + "," + b;
+      b = bi.previous();
+    }
+    return out;
+  }
+
+  static void run(int kind, String name, String[] corpus) {
+    BreakIterator bi = get(kind);
+    for (int i = 0; i < corpus.length; i++) {
+      String s = corpus[i];
+      bi.setText(s);
+      int fol0 = bi.following(0);
+      int fol1 = s.length() >= 1 ? bi.following(1) : -9;
+      int precLen = bi.preceding(s.length());
+      int prec1 = s.length() >= 1 ? bi.preceding(1) : -9;
+      System.out.println(name + i + " fwd=" + bounds(kind, s) + " rev=" + revBounds(kind, s) + " fol0=" + fol0 + " fol1=" + fol1 + " precLen=" + precLen + " prec1=" + prec1);
+    }
+  }
+
+  public static void main(String[] args) {
+    System.out.println("const.DONE = " + BreakIterator.DONE);
+    String[] chars = {
+      "Hello, world!", "e\u0301lan", "a\uD83D\uDE00b",
+      "\uD83C\uDDEF\uD83C\uDDF8flag", "\uD83C\uDDE6\uD83C\uDDE7\uD83C\uDDE8x",
+      "a\r\nb", "a\u200D\uD83D\uDE00b", "1\uFE0F\u20E3 key",
+      "\u2708\uFE0F plane", "o\u0308x", ""
+    };
+    run(1, "char", chars);
+
+    String[] words = {
+      "Hello, world! How are you? Fine.", "don't stop", "3.14 is pi",
+      "123,456.78 dollars", "word-word next", "email@example.com here",
+      "U.S.A. is big", "e.g. stuff here", "a_b c123", "$5.00 price",
+      "5% off", ".5 euro", "one\ttwo", "caf\u00e9 r\u00e9sum\u00e9",
+      "class-of'99 ok", "12:30 pm", "a\u0301b\u0301 c",
+      "192.168.0.1 addr", ""
+    };
+    run(2, "word", words);
+
+    String[] sentences = {
+      "Hello, world! How are you? Fine.", "One. Two! Three? Four",
+      "Mr. Smith went home.", "Wow!! Next one.", "Wait... Go now.",
+      "What? really now.", "example.com is a site. More text.",
+      "I am here. you there.", "No. 5 is here. More.", "First!Second",
+      "End.   ", "e.g. stuff here. More.",
+      "J. R. R. Tolkien wrote books. Many.",
+      "he said. \"Next quote here.\" End.", "One\nTwo three.", "A. B. C.", ""
+    };
+    run(3, "sent", sentences);
+
+    BreakIterator w = BreakIterator.getWordInstance(Locale.US);
+    w.setText("Hello, world! Bye.");
+    System.out.println("nav first=" + w.first());
+    System.out.println("nav next=" + w.next());
+    System.out.println("nav next=" + w.next());
+    System.out.println("nav previous=" + w.previous());
+    System.out.println("nav current=" + w.current());
+    System.out.println("nav next2=" + w.next(2));
+    System.out.println("nav nextMinus1=" + w.next(-1));
+    System.out.println("nav previous=" + w.previous());
+    System.out.println("nav last=" + w.last());
+    System.out.println("nav previous=" + w.previous());
+    System.out.println("nav current=" + w.current());
+    System.out.println("nav following6=" + w.following(6));
+    System.out.println("nav current=" + w.current());
+    System.out.println("nav preceding12=" + w.preceding(12));
+    System.out.println("nav current=" + w.current());
+    System.out.println("nav isBoundary5=" + w.isBoundary(5));
+    System.out.println("nav isBoundary6=" + w.isBoundary(6));
+    System.out.println("nav following18=" + w.following(18));
+    System.out.println("nav current=" + w.current());
+    System.out.println("nav preceding0=" + w.preceding(0));
+    System.out.println("nav current=" + w.current());
+    try {
+      w.following(-1);
+      System.out.println("nav followingBad = accepted");
+    } catch (IllegalArgumentException e) {
+      System.out.println("nav followingBad = IllegalArgumentException");
+    }
+    try {
+      w.preceding(99);
+      System.out.println("nav precedingBad = accepted");
+    } catch (IllegalArgumentException e) {
+      System.out.println("nav precedingBad = IllegalArgumentException");
+    }
+  }
+}

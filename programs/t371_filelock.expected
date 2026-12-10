@@ -1,0 +1,23 @@
+lock1 -> pos=0 size=9223372036854775807 shared=false valid=true sameChannel=true
+sameTryLock -> OverlappingFileLockException
+otherTryLock -> OverlappingFileLockException
+otherLock -> OverlappingFileLockException
+otherTryLockBounded -> OverlappingFileLockException
+negPos -> IllegalArgumentException
+negSize -> IllegalArgumentException
+releasedValid=false
+releaseAgain -> ok valid=false
+afterReleaseTryLock -> pos=0 size=9223372036854775807 shared=false valid=true
+sharedLock -> pos=0 size=9223372036854775807 shared=true valid=true
+sharedOtherTryLock -> OverlappingFileLockException
+boundedLock -> pos=5 size=3 shared=false valid=true
+boundedOtherLock -> OverlappingFileLockException
+roExclTryLock -> NonWritableChannelException
+roExclLock -> NonWritableChannelException
+roSharedLock -> pos=0 size=9223372036854775807 shared=true valid=true
+woSharedTryLock -> NonReadableChannelException
+woExclLock -> pos=0 size=9223372036854775807 shared=false valid=true
+closedLockValid=false
+closedTryLock -> ClosedChannelException
+afterCloseTryLock -> pos=0 size=9223372036854775807 shared=false valid=true
+deleted=true

@@ -1,0 +1,106 @@
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.security.KeyStore;
+import java.security.UnrecoverableKeyException;
+import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
+import java.security.interfaces.RSAPrivateKey;
+import java.security.interfaces.RSAPublicKey;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.List;
+
+/* The JDK twin of t364_pkcs12.teyru. getKey there is getPrivateKey
+   here; Date there is Instant here. Stored length is not printed:
+   each side refills its own salts, so the two stores differ in bytes
+   and agree on the reloaded answers. */
+public class T364 {
+  static void p(String s) { System.out.println(s); }
+
+  static final String MODERN_B64 = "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";
+
+  static final String LEGACY_B64 = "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";
+
+  static void probe(String label, byte[] bytes) throws Exception {
+    KeyStore ks = KeyStore.getInstance("PKCS12");
+    ks.load(new ByteArrayInputStream(bytes), "storepass123".toCharArray());
+    p(label + "Size=" + ks.size());
+    ArrayList<String> names = new ArrayList<String>();
+    Enumeration<String> e = ks.aliases();
+    while (e.hasMoreElements()) {
+      names.add(e.nextElement());
+    }
+    Collections.sort(names);
+    for (String name : names) {
+      p(label + "Alias=" + name);
+    }
+    X509Certificate leaf = (X509Certificate) ks.getCertificate("leaf");
+    java.security.cert.Certificate[] chain = ks.getCertificateChain("leaf");
+    p(label + "SerialHex=" + leaf.getSerialNumber().toString(16));
+    p(label + "ChainLen=" + chain.length);
+    p(label + "Chain1Subject=" + ((X509Certificate) chain[1]).getSubjectX500Principal().toString());
+    RSAPrivateKey key = (RSAPrivateKey) ks.getKey("leaf", "storepass123".toCharArray());
+    p(label + "KeyMatches=" + (key.getModulus().compareTo(((RSAPublicKey) leaf.getPublicKey()).getModulus()) == 0));
+    try {
+      ks.getKey("leaf", "wrongpass".toCharArray());
+      p(label + "WrongKeyPass=accepted");
+    } catch (UnrecoverableKeyException ex) {
+      p(label + "WrongKeyPass=refused");
+    }
+    try {
+      KeyStore ks2 = KeyStore.getInstance("PKCS12");
+      ks2.load(new ByteArrayInputStream(bytes), "wrongstore".toCharArray());
+      p(label + "WrongStorePass=accepted");
+    } catch (IOException ex) {
+      p(label + "WrongStorePass=refused");
+    }
+    if (label.equals("modern")) {
+      p("type=" + ks.getType());
+      p("containsLeaf=" + ks.containsAlias("LEAF"));
+      p("containsBogus=" + ks.containsAlias("bogus"));
+      p("isKeyLeaf=" + ks.isKeyEntry("leaf"));
+      p("isCertLeaf=" + ks.isCertificateEntry("leaf"));
+      p("chain0Subject=" + ((X509Certificate) chain[0]).getSubjectX500Principal().toString());
+      p("leafSubject=" + leaf.getSubjectX500Principal().toString());
+      p("leafIssuer=" + leaf.getIssuerX500Principal().toString());
+      p("caSerialHex=" + ((X509Certificate) chain[1]).getSerialNumber().toString(16));
+      p("notBeforeMillis=" + leaf.getNotBefore().getTime());
+      p("notAfterMillis=" + leaf.getNotAfter().getTime());
+      for (List<?> entry : leaf.getSubjectAlternativeNames()) {
+        p("san=" + entry.get(0).toString() + ":" + entry.get(1).toString());
+      }
+      p("keyAlg=" + key.getAlgorithm());
+      p("keyBits=" + key.getModulus().bitLength());
+      ks.setCertificateEntry("copy", leaf);
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      ks.store(out, "storepass123".toCharArray());
+      byte[] stored = out.toByteArray();
+      KeyStore ks3 = KeyStore.getInstance("PKCS12");
+      ks3.load(new ByteArrayInputStream(stored), "storepass123".toCharArray());
+      p("reloadedSize=" + ks3.size());
+      p("reloadedCopySubject=" + ((X509Certificate) ks3.getCertificate("copy")).getSubjectX500Principal().toString());
+      p("reloadedChainLen=" + ks3.getCertificateChain("leaf").length);
+      RSAPrivateKey key2 = (RSAPrivateKey) ks3.getKey("leaf", "storepass123".toCharArray());
+      p("reloadedKeyMatches=" + (key2.getModulus().compareTo(((RSAPublicKey) leaf.getPublicKey()).getModulus()) == 0));
+    }
+  }
+
+  public static void main(String[] args) throws Exception {
+    byte[] modern = Base64.getDecoder().decode(MODERN_B64);
+    byte[] legacy = Base64.getDecoder().decode(LEGACY_B64);
+    p("modernLen=" + modern.length);
+    p("legacyLen=" + legacy.length);
+    probe("modern", modern);
+    probe("legacy", legacy);
+    try {
+      KeyStore garbage = KeyStore.getInstance("PKCS12");
+      garbage.load(new ByteArrayInputStream(new byte[] { 1, 2, 3 }), "storepass123".toCharArray());
+      p("garbagePkcs12=accepted");
+    } catch (Exception ex) {
+      p("garbagePkcs12=refused");
+    }
+  }
+}

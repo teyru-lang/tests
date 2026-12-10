@@ -1,0 +1,15 @@
+import java.nio.charset.StandardCharsets
+
+// String(byte[], Charset) is a native-delegating constructor: it returns the
+// native String instead of filling this, so chaining to it with super(...)
+// would keep a zeroed object. Refused at compile time (TY-TYP-0123).
+class Sub extends String {
+  Sub(byte[] b) {
+    super(b, StandardCharsets.UTF_8)
+  }
+}
+
+class Main {
+  public static void main(String[] args) {
+  }
+}

@@ -1,0 +1,159 @@
+import teyru.*
+
+/* HTTP/3 0-RTT over real QUIC on UDP loopback: a first client
+ * connection stores its session ticket (PEM) and the server's 0-RTT
+ * transport parameters beside it; a second connection to the same
+ * server entry offers that session, sends its request as early data
+ * before the handshake completes, and the server -- which shares one
+ * SSL_CTX across both connections and accepts early data -- accepts
+ * it. earlyDataStatus bits: 1 attempted, 2 accepted, 4 rejected,
+ * 8 ticket stored.
+ * The second connection then migrates to a fresh local UDP socket
+ * (Http3QuicFactory.migrate) and carries a third request on it.
+ *
+ * There is no .java.ref twin: OpenJDK 21 ships no HTTP/3 client or
+ * server to run one against. The .expected values are derived by
+ * hand from RFC 9000 (QUIC via ngtcp2 on both ends), RFC 9114/9204
+ * (as t362_http3_quic derives its lines) and RFC 9001 section 4
+ * (0-RTT): the second connection's status is attempted|accepted|
+ * ticket = 1|2|8 = 11, with no rejection.
+ *
+ * The certificate/key pair is the one t207_http_server_certificate
+ * and t362_http3_quic use. One server factory serves both client
+ * connections sequentially (its second Initial retires the first
+ * connection in tyrt_quic.c, and Http3Connection rebuilds its state
+ * for the new generation), which is what lets the first connection's
+ * ticket be redeemed by the second. */
+class EarlyEchoHandler implements Http3RequestHandler {
+  String seenMethod = ""
+  String seenPath = ""
+  String seenBody = ""
+
+  public Http3Response handle(Http3Request req) {
+    seenMethod = req.method
+    seenPath = req.path
+    seenBody = new String(req.body)
+    Http3Response resp = new Http3Response()
+    resp.status = 200
+    resp.fields.add(new String[] { "content-type", "text/plain" })
+    resp.body = ("echo:" + seenBody).getBytes()
+    return resp
+  }
+}
+
+class EarlyServerTask implements Runnable {
+  Http3Server server = null
+  Http3QuicFactory factory = null
+
+  public EarlyServerTask(Http3Server server, Http3QuicFactory factory) {
+    this.server = server
+    this.factory = factory
+  }
+
+  public void run() {
+    try {
+      while (true) {
+        server.serveOnce()
+      }
+    } catch (Http3TransportException e) {
+      // factory.shutdown() from the main thread: the pump refused by
+      // name, which is the stop signal this loop runs on.
+    } catch (Exception e) {
+      System.out.println("server task died: " + e.getClass().getName() + ": " + e.getMessage())
+    }
+  }
+}
+
+class T374 {
+  static String write(Path dir, String name, String text) {
+    String path = File.join(dir.toString(), name)
+    Files.writeString(path, text + "\n")
+    return path
+  }
+
+  public static void main(String[] args) {
+    Path dir = Files.createTempDirectory("t374-")
+    String cert = write(dir, "cert.pem", CERT)
+    String key = write(dir, "key.pem", KEY)
+    String session = File.join(dir.toString(), "session.pem")
+
+    Http3QuicFactory serverFactory = Http3QuicFactory.server("127.0.0.1", 0, cert, key)
+    serverFactory.setIoTimeoutMs(200)
+    int port = serverFactory.serverPort()
+    EarlyEchoHandler handler = new EarlyEchoHandler()
+    Http3Server server = new Http3Server(serverFactory, handler)
+    EarlyServerTask task = new EarlyServerTask(server, serverFactory)
+    Thread serving = new Thread(task, "quic-early-server")
+    serving.start()
+
+    Http3QuicFactory client1Factory = Http3QuicFactory.client("127.0.0.1", port, "localhost", cert, session)
+    Http3Client client1 = new Http3Client(client1Factory)
+    long r1 = client1.sendRequest("GET", "https", "127.0.0.1", "/first",
+      new ArrayList<String[]>(), "one".getBytes())
+    Http3Response resp1 = client1.readResponse(r1)
+    System.out.println("first: status=" + resp1.status + " body=[" + new String(resp1.body) + "]")
+
+    long deadline = System.currentTimeMillis() + 5000
+    int st1 = client1Factory.earlyDataStatus()
+    while ((st1 & 8) == 0 && System.currentTimeMillis() < deadline) {
+      client1.pump()
+      st1 = client1Factory.earlyDataStatus()
+    }
+    System.out.println("ticket-stored: " + Files.exists(session)
+      + " tp-stored: " + Files.exists(session + ".tp")
+      + " ticket-bit: " + ((st1 & 8) != 0 ? 1 : 0))
+    client1Factory.close()
+
+    Http3QuicFactory client2Factory = Http3QuicFactory.client("127.0.0.1", port, "localhost", cert, session)
+    Http3Client client2 = new Http3Client(client2Factory)
+    long r2 = client2.sendRequest("GET", "https", "127.0.0.1", "/second",
+      new ArrayList<String[]>(), "two".getBytes())
+    Http3Response resp2 = client2.readResponse(r2)
+    System.out.println("second: status=" + resp2.status + " body=[" + new String(resp2.body) + "]")
+    int early = client2Factory.earlyDataStatus()
+    System.out.println("early: attempted=" + (early & 1) + " accepted=" + ((early & 2) != 0 ? 1 : 0)
+      + " rejected=" + ((early & 4) != 0 ? 1 : 0))
+    System.out.println("server-seen: " + handler.seenMethod + " " + handler.seenPath
+      + " body=[" + handler.seenBody + "]")
+    client2Factory.migrate()
+    long r3 = client2.sendRequest("GET", "https", "127.0.0.1", "/third",
+      new ArrayList<String[]>(), "three".getBytes())
+    Http3Response resp3 = client2.readResponse(r3)
+    System.out.println("third: status=" + resp3.status + " body=[" + new String(resp3.body) + "]")
+    client2Factory.close()
+
+    serverFactory.shutdown()
+    serving.join()
+    System.out.println("served: " + server.requestsServed)
+
+    Files.delete(session)
+    Files.delete(session + ".tp")
+    Files.delete(cert)
+    Files.delete(key)
+    Files.delete(dir.toString())
+    System.out.println("done")
+  }
+
+  // The pair t207 uses: made with `openssl req -x509 ... -subj
+  // "/CN=teyru test"`, EC P-256, self-signed.
+  static final String CERT = """
+-----BEGIN CERTIFICATE-----
+MIIBkjCCATigAwIBAgIUY7HGBQ3Vv5DJjs7pao+ZNTzCKoEwCgYIKoZIzj0EAwIw
+FTETMBEGA1UEAwwKdGV5cnUgdGVzdDAgFw0yNjA5MTUwOTIwNDVaGA8yMTI2MDgy
+MjA5MjA0NVowFTETMBEGA1UEAwwKdGV5cnUgdGVzdDBZMBMGByqGSM49AgEGCCqG
+SM49AwEHA0IABJezzdg2dsElVPGyfjROwkR9N9cCIomuCOHx6RHdcU4KLd1VXLhM
+2Kx0j3bk+SmJI74AYl7ArzS6pU8PYRza7IKjZDBiMB0GA1UdDgQWBBRg5tBK8emj
+sUSGgvHw5c/7/JRD2zAfBgNVHSMEGDAWgBRg5tBK8emjsUSGgvHw5c/7/JRD2zAP
+BgNVHRMBAf8EBTADAQH/MA8GA1UdEQQIMAaHBH8AAAEwCgYIKoZIzj0EAwIDSAAw
+RQIgbzpcPuILKcnRNrcBl+UcVwni/cMcawupurQo2TerQy8CIQDyAiTfgr+nPHG4
+lZFpZl+H059fk9Fa1VppxipgALyQcQ==
+-----END CERTIFICATE-----
+"""
+  static final String KEY = """
+-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgX6cwTKzUxknb+0uT
+gzkvtOggWp3vg2CodL3Fn/WJ+RmhRANCAASXs83YNnbBJVTxsn40TsJEfTfXAiKJ
+rgjh8ekR3XFOCi3dVVy4TNisdI925PkpiSO+AGJewK80uqVPD2Ec2uyC
+-----END PRIVATE KEY-----
+"""
+}

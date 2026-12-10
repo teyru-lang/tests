@@ -1,0 +1,253 @@
+package teyru
+
+/* Date and Calendar, against the JDK's own answers. This is the same program
+   as the javac 21 program in t368_datecalendar.java.ref, and
+   t368_datecalendar.expected is that program's output on a JVM 21: every
+   expectation below is Java's rather than this repository's.
+
+   The default zone is pinned by the first line, because Date's legacy
+   getters and Calendar's fields are read in the default zone. In Teyru that
+   line is TimeZone.setDefault over ZoneId.setSystemDefault (lib/46 and
+   lib/78), in Java it is TimeZone.setDefault: the programs are otherwise
+   line for line the same. Every instant is a literal -- the epoch, a
+   millisecond before it, a spring-forward morning in New York -- so nothing
+   depends on the clock or the host zone, and the milliseconds are pinned
+   wherever a six-argument set would otherwise inherit the construction
+   instant's. The abbreviations Date.toString prints are pinned only where
+   the JVM's zone data and a tzfile's designation agree: UTC,
+   America/New_York and Asia/Taipei in 2021. */
+class T368 {
+  static void p(String s) {
+    System.out.println(s)
+  }
+
+  public static void main(String[] args) {
+    TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+
+    // ---------- Date at fixed instants ----------
+    Date epoch = new Date(0L)
+    p("epoch " + epoch)
+    p("epoch f " + epoch.getYear() + " " + epoch.getMonth() + " " + epoch.getDate() + " " + epoch.getDay() + " " + epoch.getHours() + " " + epoch.getMinutes() + " " + epoch.getSeconds() + " " + epoch.getTime())
+    Date spring = new Date(1615707000123L)
+    p("spring " + spring)
+    p("spring f " + spring.getYear() + " " + spring.getMonth() + " " + spring.getDate() + " " + spring.getDay() + " " + spring.getHours() + " " + spring.getMinutes() + " " + spring.getSeconds())
+    Date before = new Date(-1L)
+    p("before " + before)
+    p("before f " + before.getYear() + " " + before.getMonth() + " " + before.getDate() + " " + before.getDay() + " " + before.getHours() + " " + before.getMinutes() + " " + before.getSeconds())
+    p("day before epoch " + new Date(-86400000L))
+    p("new year utc " + new Date(1609459200000L))
+
+    Date ds = new Date(0L)
+    ds.setTime(1615707000000L)
+    p("setTime " + ds + " " + ds.getTime())
+    p("ctor " + new Date(121, 2, 14, 3, 30, 5) + " " + new Date(121, 2, 14, 3, 30, 5).getTime())
+    p("ctor norm " + new Date(120, 12, 32, 25, 90, 90))
+    Date dset = new Date(1615707000000L)
+    dset.setYear(122)
+    dset.setMonth(0)
+    dset.setDate(15)
+    dset.setHours(10)
+    dset.setMinutes(5)
+    dset.setSeconds(7)
+    p("setters " + dset + " " + dset.getTime())
+    p("cmp " + new Date(5L).compareTo(new Date(5L)) + " " + new Date(5L).compareTo(new Date(6L)) + " " + new Date(5L).before(new Date(6L)) + " " + new Date(6L).after(new Date(5L)) + " " + new Date(5L).equals(new Date(5L)) + " " + new Date(5L).equals(new Date(6L)) + " " + new Date(13L).hashCode())
+    p("from " + Date.from(Instant.ofEpochMilli(5L)).getTime() + " " + new Date(5L).toInstant())
+
+    // ---------- Calendar fields ----------
+    p("consts " + Calendar.ERA + " " + Calendar.YEAR + " " + Calendar.MONTH + " " + Calendar.WEEK_OF_YEAR + " " + Calendar.WEEK_OF_MONTH + " " + Calendar.DATE + " " + Calendar.DAY_OF_MONTH + " " + Calendar.DAY_OF_YEAR + " " + Calendar.DAY_OF_WEEK + " " + Calendar.DAY_OF_WEEK_IN_MONTH + " " + Calendar.AM_PM + " " + Calendar.HOUR + " " + Calendar.HOUR_OF_DAY + " " + Calendar.MINUTE + " " + Calendar.SECOND + " " + Calendar.MILLISECOND + " " + Calendar.ZONE_OFFSET + " " + Calendar.DST_OFFSET + " " + Calendar.FIELD_COUNT + " " + Calendar.SUNDAY + " " + Calendar.SATURDAY + " " + Calendar.AM + " " + Calendar.PM + " " + GregorianCalendar.AD + " " + GregorianCalendar.BC)
+    p("instance tz " + Calendar.getInstance().getTimeZone().getID())
+    Calendar c = Calendar.getInstance()
+    c.setTimeInMillis(1615707000123L)
+    p("cal f " + c.get(Calendar.ERA) + " " + c.get(Calendar.YEAR) + " " + c.get(Calendar.MONTH) + " " + c.get(Calendar.DATE) + " " + c.get(Calendar.DAY_OF_YEAR) + " " + c.get(Calendar.DAY_OF_WEEK) + " " + c.get(Calendar.DAY_OF_WEEK_IN_MONTH) + " " + c.get(Calendar.WEEK_OF_YEAR) + " " + c.get(Calendar.WEEK_OF_MONTH) + " " + c.get(Calendar.AM_PM) + " " + c.get(Calendar.HOUR) + " " + c.get(Calendar.HOUR_OF_DAY) + " " + c.get(Calendar.MINUTE) + " " + c.get(Calendar.SECOND) + " " + c.get(Calendar.MILLISECOND) + " " + c.get(Calendar.ZONE_OFFSET) + " " + c.get(Calendar.DST_OFFSET))
+    Calendar cw = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    cw.setTimeInMillis(1610668800000L)
+    p("winter " + cw.getTime() + " " + cw.get(Calendar.HOUR_OF_DAY) + " " + cw.get(Calendar.ZONE_OFFSET) + " " + cw.get(Calendar.DST_OFFSET))
+    Calendar ce = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    ce.setTimeInMillis(0L)
+    p("epoch cal " + ce.get(Calendar.YEAR) + " " + ce.get(Calendar.MONTH) + " " + ce.get(Calendar.DATE) + " " + ce.get(Calendar.DAY_OF_WEEK) + " " + ce.get(Calendar.HOUR_OF_DAY))
+    ce.setTimeInMillis(-1L)
+    p("before cal " + ce.get(Calendar.YEAR) + " " + ce.get(Calendar.MONTH) + " " + ce.get(Calendar.DATE) + " " + ce.get(Calendar.HOUR_OF_DAY) + " " + ce.get(Calendar.MINUTE) + " " + ce.get(Calendar.SECOND) + " " + ce.get(Calendar.MILLISECOND))
+    Calendar cjan1 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    cjan1.setTimeInMillis(1609513200000L)
+    p("jan1 woy " + cjan1.get(Calendar.WEEK_OF_YEAR) + " " + cjan1.get(Calendar.WEEK_OF_MONTH) + " " + cjan1.get(Calendar.DAY_OF_WEEK) + " " + cjan1.getTime())
+    Calendar cdec31 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    cdec31.setTimeInMillis(1640962800000L)
+    p("dec31 woy " + cdec31.get(Calendar.WEEK_OF_YEAR) + " " + cdec31.get(Calendar.WEEK_OF_MONTH) + " " + cdec31.get(Calendar.DAY_OF_WEEK) + " " + cdec31.getTime())
+    Calendar cjan31 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    cjan31.setTimeInMillis(1612105200000L)
+    p("jan31 woy " + cjan31.get(Calendar.WEEK_OF_YEAR) + " " + cjan31.get(Calendar.WEEK_OF_MONTH) + " " + cjan31.getTime())
+
+    // ---------- Calendar set round trips ----------
+    Calendar s1 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    s1.setTimeInMillis(1615707000000L)
+    s1.set(Calendar.YEAR, 2022)
+    p("set year " + s1.getTime() + " " + s1.getTimeInMillis())
+    Calendar s2 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    s2.setTimeInMillis(1615707000000L)
+    s2.set(Calendar.HOUR, 5)
+    s2.set(Calendar.AM_PM, Calendar.PM)
+    p("set hour pm " + s2.getTime() + " " + s2.getTimeInMillis())
+    Calendar s3 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    s3.setTimeInMillis(1615707000000L)
+    s3.set(Calendar.HOUR, 5)
+    s3.set(Calendar.HOUR_OF_DAY, 15)
+    p("set hod after hour " + s3.getTime())
+    Calendar s4 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    s4.setTimeInMillis(1615707000000L)
+    s4.set(Calendar.DAY_OF_WEEK, Calendar.WEDNESDAY)
+    p("set dow " + s4.getTime())
+    Calendar s5 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    s5.setTimeInMillis(1615707000000L)
+    s5.set(Calendar.DAY_OF_YEAR, 100)
+    p("set doy " + s5.getTime())
+    Calendar s6 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    s6.setTimeInMillis(1615707000000L)
+    s6.set(Calendar.WEEK_OF_YEAR, 20)
+    p("set woy " + s6.getTime())
+    Calendar s7 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    s7.setTimeInMillis(1615707000000L)
+    s7.set(Calendar.WEEK_OF_MONTH, 1)
+    p("set wom " + s7.getTime())
+    Calendar s8 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    s8.setTimeInMillis(1615707000000L)
+    s8.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+    s8.set(Calendar.DAY_OF_WEEK_IN_MONTH, 1)
+    p("set dowim " + s8.getTime())
+    Calendar s9 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    s9.set(2021, 2, 14, 3, 30, 5)
+    s9.set(Calendar.MILLISECOND, 7)
+    p("set6 " + s9.getTime() + " " + s9.getTimeInMillis())
+
+    // ---------- lenient normalization ----------
+    Calendar l1 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    l1.set(2021, 0, 31, 12, 0, 0)
+    l1.set(Calendar.MONTH, 1)
+    p("lenient feb31 " + l1.getTime())
+    Calendar l2 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    l2.setTimeInMillis(1615707000000L)
+    l2.set(Calendar.MONTH, 12)
+    p("lenient month12 " + l2.getTime() + " " + l2.getTimeInMillis())
+    Calendar l3 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    l3.setTimeInMillis(1615707000000L)
+    l3.set(Calendar.MINUTE, 90)
+    p("lenient min90 " + l3.getTime())
+    Calendar l4 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    l4.setTimeInMillis(1615707000000L)
+    l4.set(Calendar.DATE, 0)
+    p("lenient date0 " + l4.getTime())
+    Calendar l5 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    l5.setTimeInMillis(1615707000000L)
+    l5.set(Calendar.MONTH, -1)
+    p("lenient month-1 " + l5.getTime())
+    Calendar l6 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    l6.setTimeInMillis(1615707000000L)
+    l6.set(Calendar.MILLISECOND, 1500)
+    p("lenient ms1500 " + l6.getTime() + " " + l6.getTimeInMillis())
+    Calendar l7 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    l7.setTimeInMillis(1615707000000L)
+    l7.set(Calendar.MILLISECOND, -1)
+    p("lenient ms-1 " + l7.getTime() + " " + l7.getTimeInMillis())
+
+    // ---------- lenient false refuses ----------
+    Calendar x1 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    x1.setLenient(false)
+    x1.setTimeInMillis(1615707000000L)
+    x1.set(Calendar.MONTH, 12)
+    try {
+      p("strict month get " + x1.get(Calendar.MONTH))
+    } catch (IllegalArgumentException e) {
+      p("strict month get IAE")
+    }
+    try {
+      p("strict month ms " + x1.getTimeInMillis())
+    } catch (IllegalArgumentException e) {
+      p("strict month ms IAE")
+    }
+    Calendar x2 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    x2.setLenient(false)
+    x2.set(2021, 0, 31, 12, 0, 0)
+    x2.set(Calendar.MONTH, 1)
+    try {
+      p("strict feb31 " + x2.getTimeInMillis())
+    } catch (IllegalArgumentException e) {
+      p("strict feb31 IAE")
+    }
+    Calendar x3 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    x3.setLenient(false)
+    x3.setTimeInMillis(1615707000000L)
+    x3.set(Calendar.HOUR, 12)
+    try {
+      p("strict hour12 " + x3.getTimeInMillis())
+    } catch (IllegalArgumentException e) {
+      p("strict hour12 IAE")
+    }
+    Calendar x4 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    x4.setLenient(false)
+    x4.setTimeInMillis(1615707000000L)
+    x4.set(Calendar.MONTH, 5)
+    p("strict valid " + x4.getTime() + " " + x4.getTimeInMillis())
+
+    // ---------- add ----------
+    Calendar a1 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    a1.set(2021, 0, 31, 12, 0, 0)
+    a1.add(Calendar.MONTH, 1)
+    p("add month clamp " + a1.getTime())
+    Calendar a2 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    a2.set(2020, 1, 29, 12, 0, 0)
+    a2.add(Calendar.YEAR, 1)
+    p("add year clamp " + a2.getTime())
+    Calendar a3 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    a3.set(2021, 2, 13, 12, 0, 0)
+    a3.set(Calendar.MILLISECOND, 0)
+    a3.add(Calendar.DATE, 1)
+    p("add date dst " + a3.getTime() + " " + a3.getTimeInMillis())
+    Calendar a4 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    a4.set(2021, 2, 13, 12, 0, 0)
+    a4.set(Calendar.MILLISECOND, 0)
+    a4.add(Calendar.HOUR_OF_DAY, 24)
+    p("add hod dst " + a4.getTime() + " " + a4.getTimeInMillis())
+    Calendar a5 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    a5.set(2021, 2, 14, 1, 30, 0)
+    a5.set(Calendar.MILLISECOND, 0)
+    a5.add(Calendar.AM_PM, 1)
+    p("add ampm " + a5.getTime() + " " + a5.getTimeInMillis())
+    Calendar a6 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    a6.set(2021, 2, 14, 1, 30, 0)
+    a6.set(Calendar.MILLISECOND, 0)
+    a6.add(Calendar.HOUR, 12)
+    p("add hour " + a6.getTime() + " " + a6.getTimeInMillis())
+    Calendar a7 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    a7.setTimeInMillis(1615707000000L)
+    a7.add(Calendar.WEEK_OF_YEAR, 1)
+    p("add woy " + a7.getTime())
+    Calendar a8 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    a8.set(2021, 2, 31, 12, 0, 0)
+    a8.add(Calendar.MONTH, -1)
+    p("add month back " + a8.getTime())
+    Calendar a9 = Calendar.getInstance(TimeZone.getTimeZone("America/New_York"))
+    a9.setTimeInMillis(1615707000000L)
+    a9.add(Calendar.SECOND, 90)
+    p("add sec90 " + a9.getTime())
+
+    // ---------- GregorianCalendar and TimeZone ----------
+    GregorianCalendar g1 = new GregorianCalendar(2021, 2, 14, 3, 30, 5)
+    p("greg ctor " + g1.getTime() + " " + g1.getTimeInMillis() + " " + g1.get(Calendar.YEAR) + " " + g1.get(Calendar.DAY_OF_WEEK))
+    GregorianCalendar g2 = new GregorianCalendar(TimeZone.getTimeZone("UTC"))
+    g2.setTimeInMillis(0L)
+    p("greg utc " + g2.get(Calendar.YEAR) + " " + g2.get(Calendar.MONTH) + " " + g2.get(Calendar.DATE) + " " + g2.get(Calendar.HOUR_OF_DAY))
+    p("leap " + g1.isLeapYear(2020) + " " + g1.isLeapYear(2021) + " " + g1.isLeapYear(1900) + " " + g1.isLeapYear(2000))
+    p("tz id " + TimeZone.getTimeZone("Asia/Taipei").getID() + " " + TimeZone.getTimeZone("Asia/Taipei").getRawOffset() + " " + TimeZone.getTimeZone("America/New_York").getRawOffset())
+    p("tz unknown " + TimeZone.getTimeZone("Not/AZone").getID())
+    p("tz offset " + TimeZone.getTimeZone("America/New_York").getOffset(1615707000000L) + " " + TimeZone.getTimeZone("America/New_York").getOffset(1610668800000L))
+    p("tz default " + TimeZone.getDefault().getID())
+
+    // ---------- the default zone is read at the call ----------
+    TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    p("utc epoch " + new Date(0L))
+    Calendar cu = Calendar.getInstance()
+    cu.setTimeInMillis(0L)
+    p("utc cal " + cu.get(Calendar.YEAR) + " " + cu.get(Calendar.HOUR_OF_DAY) + " " + cu.getTimeZone().getID())
+    TimeZone.setDefault(TimeZone.getTimeZone("Asia/Taipei"))
+    p("taipei " + new Date(1615707000000L))
+  }
+}

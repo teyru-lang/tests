@@ -1,0 +1,19 @@
+mux one -> 200 [GET /one]
+mux three -> 200 [GET /three] slow pending when three landed=true
+mux slow -> 200 [GET /slow]
+large -> 200 req-len=200016 body-len=200016 checksum-equal=true
+trailers -> 200 [trailer=t366 body=[payload]] req-trailer=t366 resp-trailer=resp-t366
+reset neighbours -> [GET /one] [GET /three] reset stream -> Http2ProtocolException code=8
+sequential after reset -> 200 [GET /one]
+ping ack ok
+hpack resize -> shrink to 0 and raise again ok
+hpack resize above advertised -> Http2ProtocolException code=9
+handler runtime -> Http2ProtocolException code=2
+after handler runtime -> 200 [GET /one]
+truncated body -> Http2ProtocolException code=1
+redial after fatal -> 200 [recovered]
+oversize frame -> Http2ProtocolException code=1
+stream0 HEADERS -> goaway code=1
+redial after stream0 -> 200 [GET /one]
+server thread alive after join=false
+done

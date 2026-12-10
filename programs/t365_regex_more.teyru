@@ -1,0 +1,197 @@
+import java.util.regex.*
+
+/* The regex constructs t329 used to pin as refusals, now matched the way the
+   JDK matches them: \G with its matcher state, \R, \X, octal escapes, the
+   POSIX classes (by \p name, and the bracket form inside a class), and the
+   \p{...} script names for Latin, Greek, Cyrillic, Hebrew, Arabic, Han,
+   Hiragana and Katakana. Every case here is a (pattern, input) pair from the
+   JDK differential: t365_regex_more.java.ref is the Java this was taken from
+   and its expectation is what OpenJDK 21 printed, so every answer here is
+   checked against the reference implementation rather than against itself.
+   Output is escaped (non-ASCII and control characters as \uXXXX) so line
+   terminators and combining marks stay visible in the expectation. */
+class RegexMore {
+  static int n = 0
+
+  static String hex4(int v) {
+    String digits = "0123456789abcdef"
+    StringBuilder b = new StringBuilder()
+    b.append(digits.charAt((v >> 12) & 15))
+    b.append(digits.charAt((v >> 8) & 15))
+    b.append(digits.charAt((v >> 4) & 15))
+    b.append(digits.charAt(v & 15))
+    return b.toString()
+  }
+
+  static String esc(String s) {
+    StringBuilder b = new StringBuilder()
+    int i = 0
+    while (i < s.length()) {
+      char c = s.charAt(i)
+      if (c == '\n') {
+        b.append("\\n")
+      } else if (c == '\r') {
+        b.append("\\r")
+      } else if (c == '\t') {
+        b.append("\\t")
+      } else if (c < 0x20 || c > 0x7E) {
+        b.append("\\u")
+        b.append(hex4((int) c))
+      } else {
+        b.append(c)
+      }
+      i++
+    }
+    return b.toString()
+  }
+
+  static void t(String pat, String in) {
+    n++
+    try {
+      Matcher m = Pattern.compile(pat).matcher(in)
+      StringBuilder b = new StringBuilder()
+      boolean found = m.find()
+      if (!found) {
+        System.out.println(n + " " + esc(pat) + " / " + esc(in) + " -> none")
+        return
+      }
+      int guard = 0
+      while (found && guard < 8) {
+        b.append(m.start()).append('-').append(m.end()).append(':').append(esc(m.group()))
+        for (int g = 1 : g <= m.groupCount() : g++) {
+          b.append('|').append(esc(m.group(g)))
+        }
+        b.append(';')
+        found = m.find()
+        guard++
+      }
+      System.out.println(n + " " + esc(pat) + " / " + esc(in) + " -> " + b)
+    } catch (PatternSyntaxException e) {
+      System.out.println(n + " " + esc(pat) + " -> refused: " + e.getMessage().split("\n")[0])
+    }
+  }
+
+  static String grp(Matcher m, boolean ok) {
+    if (!ok) {
+      return "null"
+    }
+    return m.start() + "-" + m.end() + ":" + esc(m.group())
+  }
+
+  public static void main(String[] a) {
+    t("[[:alpha:]]+", "alpha")
+    t("[[:alnum:]]+", "alnum")
+    t("[[:digit:]]+", "abc")
+    t("[[:space:]]+", "xyz")
+    t("[[:upper:]]+", "abc")
+    t("[[:lower:]]+", "lower")
+    t("[[:punct:]]+", ":")
+    t("[[:cntrl:]]+", "abx")
+    t("[[:xdigit:]]+", "d")
+    t("[[:graph:]]+", "graph")
+    t("[[:print:]]+", "print")
+    t("[[:^alpha:]]+", ":^")
+    t("[^[:alpha:]]+", "a12")
+    t("\\p{Alpha}+", "ab1e")
+    t("\\p{Alnum}+", "a1!")
+    t("\\p{Space}+", "a \t b")
+    t("\\p{Upper}+", "ABc")
+    t("\\p{Lower}+", "abC")
+    t("\\p{Punct}+", "a!?b")
+    t("\\p{Cntrl}+", "a\u0001\u0002b")
+    t("\\p{XDigit}+", "9Fz")
+    t("\\p{Graph}+", "ab c")
+    t("\\p{Print}+", "ab1")
+    t("\\p{Blank}+", "a \tb")
+    t("[\\p{Lu}\\p{Ll}]+", "aB1")
+    t("[[:alpha:]123]+", "a1")
+    t("\\R", "a\nb")
+    t("\\R", "a\rb")
+    t("\\R", "a\r\nb")
+    t("\\R+", "a\n\nb")
+    t("\\R+", "a\r\n\r\nb")
+    t("\\R", "a\u0085b")
+    t("\\R", "a\u2028b")
+    t("\\R", "a\u2029b")
+    t("a\\Rb", "a\r\nb")
+    t("\\R\\n", "\r\n")
+    t("\\G\\w+", "abc def")
+    t("\\G.", "ab")
+    t("\\G\\d+", "123 456")
+    t("\\Gabc", "abc")
+    t("\\Gabc", "xabc")
+    t("a\\G", "a")
+    t("\\X", "a\u0301b")
+    t("\\X+", "e\u0301x")
+    t("\\X", "\uD83D\uDE00\u0301b")
+    t("\\X", "\r\n")
+    t("\\X", "\u0301a")
+    t("\\X", "a\u0301\u0302b")
+    t("\\X\u0301", "a\u0301")
+    t("\\p{IsLatin}+", "ab\u00e9\u03b1")
+    t("\\p{Script=Greek}+", "a\u03b1\u03b2b")
+    t("\\p{sc=Greek}", "\u03b1")
+    t("\\p{IsCyrillic}+", "a\u0431\u0432b")
+    t("\\p{IsHebrew}+", "a\u05d0\u05d1b")
+    t("\\p{IsArabic}+", "a\u0627\u0628b")
+    t("\\p{IsHan}+", "a\u4e2d\u6587b")
+    t("\\p{IsHiragana}+", "a\u3042\u3044b")
+    t("\\p{IsKatakana}+", "a\u30a2\u30a4b")
+    t("\\p{IsLatn}", "A")
+    t("\\p{Script=Han}", "\u4e2d")
+    t("[\\p{IsLatin}]+", "ab\u03b1")
+    t("\\P{IsLatin}+", "\u03b1\u03b2ab")
+    t("\\p{IsKlingon}", "a")
+    t("\\p{Script=Klingon}", "a")
+    t("\\p{Latin}", "A")
+    t("\\01", "\u0001")
+    t("\\012", "\n")
+    t("\\0123", "S")
+    t("\\0777", "?7")
+    t("\\0400", " 0")
+    t("\\0101", "A")
+    t("[\\012]+", "\n\n")
+    t("\\0", "")
+    t("\\0abc", "\u0000abc")
+    t("[\\0]", "\u0000")
+    Matcher m1 = Pattern.compile("\\G\\w+").matcher("abc")
+    boolean m1a = m1.matches()
+    String m1g1 = grp(m1, m1a)
+    boolean m1b = m1.matches()
+    String m1g2 = grp(m1, m1b)
+    boolean m1c = m1.find()
+    String m1g3 = grp(m1, m1c)
+    System.out.println("G matches1=" + m1a + " " + m1g1 + " matches2=" + m1b + " " + m1g2 + " find=" + m1c + " " + m1g3)
+    Matcher m2 = Pattern.compile("\\w+").matcher("abc def")
+    boolean m2a = m2.find()
+    String m2g1 = grp(m2, m2a)
+    boolean m2b = m2.matches()
+    String m2g2 = grp(m2, m2b)
+    boolean m2c = m2.find()
+    String m2g3 = grp(m2, m2c)
+    System.out.println("G find=" + m2a + " " + m2g1 + " matches=" + m2b + " " + m2g2 + " find2=" + m2c + " " + m2g3)
+    Matcher m3 = Pattern.compile("\\G\\w+").matcher("abc def")
+    boolean m3a = m3.lookingAt()
+    String m3g1 = grp(m3, m3a)
+    boolean m3b = m3.find()
+    String m3g2 = grp(m3, m3b)
+    System.out.println("G lookingAt=" + m3a + " " + m3g1 + " find=" + m3b + " " + m3g2)
+    Matcher m4 = Pattern.compile("\\G..").matcher("abcd")
+    boolean m4a = m4.lookingAt()
+    String m4g1 = grp(m4, m4a)
+    boolean m4b = m4.find()
+    String m4g2 = grp(m4, m4b)
+    System.out.println("G lookingAt2=" + m4a + " " + m4g1 + " find2=" + m4b + " " + m4g2)
+    Matcher m5 = Pattern.compile("\\G\\w+").matcher("abc def")
+    boolean m5a = m5.find()
+    String m5g1 = grp(m5, m5a)
+    m5.reset()
+    boolean m5b = m5.find()
+    String m5g2 = grp(m5, m5b)
+    System.out.println("G reset find1=" + m5a + " " + m5g1 + " find2=" + m5b + " " + m5g2)
+    System.out.println("G replaceAll=" + Pattern.compile("\\G\\w").matcher("ab").replaceAll("#"))
+    System.out.println("lookingAt bc on abc=" + Pattern.compile("bc").matcher("abc").lookingAt())
+    System.out.println("lookingAt ab on abc=" + Pattern.compile("ab").matcher("abc").lookingAt())
+    System.out.println("total=" + n)
+  }
+}

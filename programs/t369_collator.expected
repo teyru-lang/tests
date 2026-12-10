@@ -1,0 +1,315 @@
+const.PRIMARY = 0
+const.SECONDARY = 1
+const.TERTIARY = 2
+const.IDENTICAL = 3
+const.NO_DECOMPOSITION = 0
+const.CANONICAL_DECOMPOSITION = 1
+const.FULL_DECOMPOSITION = 2
+strength.default = 2
+decomposition.default = 0
+strength.getInstance() = 2
+-- tertiary strength=2
+cmp[resume|résumé] = -1
+cmp[Resume|resume] = 1
+cmp[RESUME|resume] = 1
+cmp[abc|abd] = -1
+cmp[|a] = -1
+cmp[a|aa] = -1
+cmp[Z|z] = 1
+cmp[a|A] = -1
+cmp[A|a] = 1
+cmp[é|e] = 1
+cmp[É|é] = 1
+cmp[è|é] = 1
+cmp[ê|é] = 1
+cmp[ä|ae] = -1
+cmp[ä|a] = 1
+cmp[ß|ss] = 1
+cmp[SS|ß] = -1
+cmp[ß|ẞ] = -1
+cmp[æ|ae] = 1
+cmp[Æ|æ] = 1
+cmp[œ|oe] = 1
+cmp[Œ|œ] = 1
+cmp[þ|th] = 1
+cmp[ø|o] = 1
+cmp[Ø|o] = 1
+cmp[ł|l] = 1
+cmp[đ|d] = 1
+cmp[ħ|h] = 1
+cmp[ı|i] = 1
+cmp[ſ|s] = 1
+cmp[ﬀ|ff] = 1
+cmp[ĳ|ij] = 1
+cmp[Ĳ|ĳ] = -1
+cmp[co-op|coop] = 1
+cmp[a b|ab] = 1
+cmp[a b|a-b] = -1
+cmp[a.b|ab] = -1
+cmp[a,b|ab] = -1
+cmp[don't|dont] = -1
+cmp[http://x|httpx] = -1
+cmp[10|2] = -1
+cmp[a10|a2] = -1
+cmp[1|a] = -1
+cmp[smør|smor] = 1
+cmp[œuvre|oeuvre] = 1
+cmp[Æsop|aesop] = 1
+cmp[naive|naïve] = -1
+cmp[a1|a2] = -1
+cmp[ |] = 1
+cmp[a-|a] = 1
+cmp[a.|a] = 1
+cmp[é|é] = 0
+cmp[ǎ|a] = 1
+cmp[Ǎ|ǎ] = 1
+-- primary strength=0
+cmp[é|e] = 0
+cmp[é|è] = 0
+cmp[a|A] = 0
+cmp[Ä|a] = 0
+cmp[ß|ss] = 0
+cmp[æ|ae] = 0
+cmp[co-op|coop] = 0
+cmp[a b|ab] = 0
+cmp[resume|résumé] = 0
+cmp[ø|o] = 1
+cmp[ﬀ|ff] = 1
+cmp[ı|i] = 1
+cmp[þ|th] = 0
+cmp[| ] = 0
+equals.primary = true
+-- secondary strength=1
+cmp[é|e] = 1
+cmp[é|è] = -1
+cmp[è|ê] = -1
+cmp[á|à] = -1
+cmp[à|ă] = -1
+cmp[ă|â] = -1
+cmp[å|ä] = -1
+cmp[ä|ã] = -1
+cmp[ã|ā] = -1
+cmp[ê|ë] = -1
+cmp[ë|ē] = -1
+cmp[ē|ĕ] = 1
+cmp[ĕ|ė] = -1
+cmp[ė|ę] = -1
+cmp[ę|ě] = 1
+cmp[Resume|resume] = 0
+cmp[a|A] = 0
+cmp[co-op|coop] = 1
+cmp[a b|a-b] = -1
+cmp[ |-] = -1
+cmp[ä|a] = 1
+cmp[Å|a] = 1
+cmp[é|ê] = -1
+cmp[ÿ|ý] = 1
+cmp[ç|c] = 1
+-- identical strength=3
+cmp[a|a] = 0
+cmp[é|é] = 1
+cmp[á|á] = 1
+cmp[é|e] = 1
+cmp[ß|ß] = 0
+cmp[co-op|coop] = 1
+cmp[é|é] = -1
+equals.same = true
+equals.case = false
+key.source = abc
+key.cmp = -1
+decomposition.full = 2
+strength.bad = IllegalArgumentException
+decomposition.bad = IllegalArgumentException
+strength.afterBad = 2
+sorted = 10|2|aether|æther|Äpfel|apple|coop|co-op|oya|resume|Resume|résumé|ss|ß|zebra|øya
+-- latin range
+C0 Pl=0 Tl=1 Pa=0 Pz=-1 Sc=-1
+C1 Pl=0 Tl=1 Pa=0 Pz=-1 Sc=-1
+C2 Pl=0 Tl=1 Pa=0 Pz=-1 Sc=-1
+C3 Pl=0 Tl=1 Pa=0 Pz=-1 Sc=-1
+C4 Pl=0 Tl=1 Pa=0 Pz=-1 Sc=-1
+C5 Pl=0 Tl=1 Pa=0 Pz=-1 Sc=-1
+C6 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=-1
+C7 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+C8 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+C9 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+CA Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+CB Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+CC Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+CD Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+CE Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+CF Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+D0 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+D1 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+D2 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+D3 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+D4 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+D5 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+D6 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+D8 Pl=-1 Tl=-1 Pa=1 Pz=1 Sc=1
+D9 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+DA Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+DB Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+DC Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+DD Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+DE Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+DF Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+E0 Pl=0 Tl=0 Pa=0 Pz=-1 Sc=-1
+E1 Pl=0 Tl=0 Pa=0 Pz=-1 Sc=-1
+E2 Pl=0 Tl=0 Pa=0 Pz=-1 Sc=-1
+E3 Pl=0 Tl=0 Pa=0 Pz=-1 Sc=-1
+E4 Pl=0 Tl=0 Pa=0 Pz=-1 Sc=-1
+E5 Pl=0 Tl=0 Pa=0 Pz=-1 Sc=-1
+E6 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=-1
+E7 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+E8 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+E9 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+EA Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+EB Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+EC Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+ED Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+EE Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+EF Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+F0 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+F1 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+F2 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+F3 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+F4 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+F5 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+F6 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+F8 Pl=0 Tl=0 Pa=1 Pz=1 Sc=1
+F9 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+FA Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+FB Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+FC Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+FD Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+FE Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+FF Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+100 Pl=0 Tl=1 Pa=0 Pz=-1 Sc=-1
+101 Pl=0 Tl=0 Pa=0 Pz=-1 Sc=-1
+102 Pl=0 Tl=1 Pa=0 Pz=-1 Sc=-1
+103 Pl=0 Tl=0 Pa=0 Pz=-1 Sc=-1
+104 Pl=0 Tl=1 Pa=0 Pz=-1 Sc=-1
+105 Pl=0 Tl=0 Pa=0 Pz=-1 Sc=-1
+106 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+107 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+108 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+109 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+10A Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+10B Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+10C Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+10D Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+10E Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+10F Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+110 Pl=-1 Tl=-1 Pa=1 Pz=1 Sc=1
+111 Pl=0 Tl=0 Pa=1 Pz=1 Sc=1
+112 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+113 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+114 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+115 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+116 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+117 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+118 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+119 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+11A Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+11B Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+11C Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+11D Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+11E Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+11F Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+120 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+121 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+122 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+123 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+124 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+125 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+126 Pl=-1 Tl=-1 Pa=1 Pz=1 Sc=1
+127 Pl=0 Tl=0 Pa=1 Pz=1 Sc=1
+128 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+129 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+12A Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+12B Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+12C Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+12D Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+12E Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+12F Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+130 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+131 Pl=0 Tl=0 Pa=1 Pz=1 Sc=1
+132 Pl=-1 Tl=-1 Pa=1 Pz=1 Sc=1
+133 Pl=0 Tl=0 Pa=1 Pz=1 Sc=1
+134 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+135 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+136 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+137 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+138 Pl=0 Tl=0 Pa=1 Pz=1 Sc=1
+139 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+13A Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+13B Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+13C Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+13D Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+13E Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+13F Pl=-1 Tl=-1 Pa=1 Pz=1 Sc=1
+140 Pl=0 Tl=0 Pa=1 Pz=1 Sc=1
+141 Pl=-1 Tl=-1 Pa=1 Pz=1 Sc=1
+142 Pl=0 Tl=0 Pa=1 Pz=1 Sc=1
+143 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+144 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+145 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+146 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+147 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+148 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+149 Pl=0 Tl=0 Pa=1 Pz=1 Sc=1
+14A Pl=-1 Tl=-1 Pa=1 Pz=1 Sc=1
+14B Pl=0 Tl=0 Pa=1 Pz=1 Sc=1
+14C Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+14D Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+14E Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+14F Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+150 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+151 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+152 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+153 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+154 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+155 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+156 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+157 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+158 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+159 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+15A Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+15B Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+15C Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+15D Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+15E Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+15F Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+160 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+161 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+162 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+163 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+164 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+165 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+166 Pl=-1 Tl=-1 Pa=1 Pz=1 Sc=1
+167 Pl=0 Tl=0 Pa=1 Pz=1 Sc=1
+168 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+169 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+16A Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+16B Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+16C Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+16D Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+16E Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+16F Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+170 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+171 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+172 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+173 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+174 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+175 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+176 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+177 Pl=0 Tl=0 Pa=1 Pz=-1 Sc=1
+178 Pl=0 Tl=1 Pa=1 Pz=-1 Sc=1
+179 Pl=0 Tl=1 Pa=1 Pz=0 Sc=1
+17A Pl=0 Tl=0 Pa=1 Pz=0 Sc=1
+17B Pl=0 Tl=1 Pa=1 Pz=0 Sc=1
+17C Pl=0 Tl=0 Pa=1 Pz=0 Sc=1
+17D Pl=0 Tl=1 Pa=1 Pz=0 Sc=1
+17E Pl=0 Tl=0 Pa=1 Pz=0 Sc=1
+17F Pl=0 Tl=0 Pa=1 Pz=1 Sc=1

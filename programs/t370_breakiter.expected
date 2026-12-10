@@ -1,0 +1,71 @@
+const.DONE = -1
+char0 fwd=0,1,2,3,4,5,6,7,8,9,10,11,12,13 rev=13,12,11,10,9,8,7,6,5,4,3,2,1,0 fol0=1 fol1=2 precLen=12 prec1=0
+char1 fwd=0,2,3,4,5 rev=5,4,3,2,0 fol0=2 fol1=2 precLen=4 prec1=0
+char2 fwd=0,1,3,4 rev=4,3,1,0 fol0=1 fol1=3 precLen=3 prec1=0
+char3 fwd=0,4,5,6,7,8 rev=8,7,6,5,4,0 fol0=4 fol1=4 precLen=7 prec1=0
+char4 fwd=0,4,6,7 rev=7,6,4,0 fol0=4 fol1=4 precLen=6 prec1=0
+char5 fwd=0,1,3,4 rev=4,3,1,0 fol0=1 fol1=3 precLen=3 prec1=0
+char6 fwd=0,2,4,5 rev=5,4,2,0 fol0=2 fol1=2 precLen=4 prec1=0
+char7 fwd=0,3,4,5,6,7 rev=7,6,5,4,3,0 fol0=3 fol1=3 precLen=6 prec1=0
+char8 fwd=0,2,3,4,5,6,7,8 rev=8,7,6,5,4,3,2,0 fol0=2 fol1=2 precLen=7 prec1=0
+char9 fwd=0,2,3 rev=3,2,0 fol0=2 fol1=2 precLen=2 prec1=0
+char10 fwd=0 rev=0 fol0=-1 fol1=-9 precLen=-1 prec1=-9
+word0 fwd=0,5,6,7,12,13,14,17,18,21,22,25,26,27,31,32 rev=32,31,27,26,25,22,21,18,17,14,13,12,7,6,5,0 fol0=5 fol1=5 precLen=31 prec1=0
+word1 fwd=0,5,6,10 rev=10,6,5,0 fol0=5 fol1=5 precLen=6 prec1=0
+word2 fwd=0,4,5,7,8,10 rev=10,8,7,5,4,0 fol0=4 fol1=4 precLen=8 prec1=0
+word3 fwd=0,10,11,18 rev=18,11,10,0 fol0=10 fol1=10 precLen=11 prec1=0
+word4 fwd=0,9,10,14 rev=14,10,9,0 fol0=9 fol1=9 precLen=10 prec1=0
+word5 fwd=0,5,6,17,18,22 rev=22,18,17,6,5,0 fol0=5 fol1=5 precLen=18 prec1=0
+word6 fwd=0,5,6,7,9,10,13 rev=13,10,9,7,6,5,0 fol0=5 fol1=5 precLen=10 prec1=0
+word7 fwd=0,3,4,5,10,11,15 rev=15,11,10,5,4,3,0 fol0=3 fol1=3 precLen=11 prec1=0
+word8 fwd=0,3,4,8 rev=8,4,3,0 fol0=3 fol1=3 precLen=4 prec1=0
+word9 fwd=0,5,6,11 rev=11,6,5,0 fol0=5 fol1=5 precLen=6 prec1=0
+word10 fwd=0,2,3,6 rev=6,3,2,0 fol0=2 fol1=2 precLen=3 prec1=0
+word11 fwd=0,2,3,7 rev=7,3,2,0 fol0=2 fol1=2 precLen=3 prec1=0
+word12 fwd=0,3,4,7 rev=7,4,3,0 fol0=3 fol1=3 precLen=4 prec1=0
+word13 fwd=0,4,5,11 rev=11,5,4,0 fol0=4 fol1=4 precLen=5 prec1=0
+word14 fwd=0,8,9,11,12,14 rev=14,12,11,9,8,0 fol0=8 fol1=8 precLen=12 prec1=0
+word15 fwd=0,2,3,5,6,8 rev=8,6,5,3,2,0 fol0=2 fol1=2 precLen=6 prec1=0
+word16 fwd=0,4,5,6 rev=6,5,4,0 fol0=4 fol1=4 precLen=5 prec1=0
+word17 fwd=0,11,12,16 rev=16,12,11,0 fol0=11 fol1=11 precLen=12 prec1=0
+word18 fwd=0 rev=0 fol0=-1 fol1=-9 precLen=-1 prec1=-9
+sent0 fwd=0,14,27,32 rev=32,27,14,0 fol0=14 fol1=14 precLen=27 prec1=0
+sent1 fwd=0,5,10,17,21 rev=21,17,10,5,0 fol0=5 fol1=5 precLen=17 prec1=0
+sent2 fwd=0,4,20 rev=20,4,0 fol0=4 fol1=4 precLen=4 prec1=0
+sent3 fwd=0,6,15 rev=15,6,0 fol0=6 fol1=6 precLen=6 prec1=0
+sent4 fwd=0,8,15 rev=15,8,0 fol0=8 fol1=8 precLen=8 prec1=0
+sent5 fwd=0,6,17 rev=17,6,0 fol0=6 fol1=6 precLen=6 prec1=0
+sent6 fwd=0,23,33 rev=33,23,0 fol0=23 fol1=23 precLen=23 prec1=0
+sent7 fwd=0,21 rev=21,0 fol0=21 fol1=21 precLen=0 prec1=0
+sent8 fwd=0,15,20 rev=20,15,0 fol0=15 fol1=15 precLen=15 prec1=0
+sent9 fwd=0,6,12 rev=12,6,0 fol0=6 fol1=6 precLen=6 prec1=0
+sent10 fwd=0,7 rev=7,0 fol0=7 fol1=7 precLen=0 prec1=0
+sent11 fwd=0,17,22 rev=22,17,0 fol0=17 fol1=17 precLen=17 prec1=0
+sent12 fwd=0,3,6,9,30,35 rev=35,30,9,6,3,0 fol0=3 fol1=3 precLen=30 prec1=0
+sent13 fwd=0,9,28,32 rev=32,28,9,0 fol0=9 fol1=9 precLen=28 prec1=0
+sent14 fwd=0,14 rev=14,0 fol0=14 fol1=14 precLen=0 prec1=0
+sent15 fwd=0,3,6,8 rev=8,6,3,0 fol0=3 fol1=3 precLen=6 prec1=0
+sent16 fwd=0 rev=0 fol0=-1 fol1=-9 precLen=-1 prec1=-9
+nav first=0
+nav next=5
+nav next=6
+nav previous=5
+nav current=5
+nav next2=7
+nav nextMinus1=6
+nav previous=5
+nav last=18
+nav previous=17
+nav current=17
+nav following6=7
+nav current=7
+nav preceding12=7
+nav current=7
+nav isBoundary5=true
+nav isBoundary6=true
+nav following18=-1
+nav current=18
+nav preceding0=-1
+nav current=0
+nav followingBad = IllegalArgumentException
+nav precedingBad = IllegalArgumentException

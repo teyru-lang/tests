@@ -6,8 +6,11 @@ import java.util.regex.*
    named here rather than matched as something else, which is the rule the whole
    standard library follows.
 
-   Every line below is "PATTERN -> first line of getMessage". A pattern that
-   starts matching instead of refusing will fail this file even if the match is
+   The constructs that stopped being refused -- the POSIX bracket classes, \G,
+   \R, \X, octal escapes and the \p{...} script names -- are asserted
+   positively here instead, and in full in t365_regex_more. Every refusal line
+   below is "PATTERN -> first line of getMessage". A pattern that starts
+   matching instead of refusing will fail this file even if the match is
    correct, because the point is the refusal being deliberate. */
 class RegexRefusals {
   static void refused(String pat) {
@@ -20,16 +23,18 @@ class RegexRefusals {
   }
 
   public static void main(String[] a) {
-    refused("[[:alpha:]]")
-    refused("\\Gabc")
-    refused("\\R")
-    refused("\\X")
+    /* Implemented now, so asserted the other way (t365_regex_more in full). */
+    System.out.println("[[:alpha:]] -> " + Pattern.compile("[[:alpha:]]+").matcher("abc123").replaceAll("#"))
+    System.out.println("\\G -> " + Pattern.compile("\\G\\w+").matcher("abc def").replaceAll("#"))
+    System.out.println("\\R -> " + Pattern.compile("\\R").matcher("a\nb").replaceAll("#"))
+    System.out.println("\\X -> " + Pattern.compile("\\X").matcher("a\u0301b").replaceAll("#"))
     refused("\\h")
     refused("\\v")
     refused("\\0abc")
+    System.out.println("\\01 -> " + Pattern.compile("\\01").matcher("\u0001x").replaceAll("#"))
     refused("(?<n>a)|(?<n>b)")
     refused("(?<n>a)\\k<n2>")
-    refused("\\p{Script=Greek}")
+    System.out.println("\\p{Script=Greek} -> " + Pattern.compile("\\p{Script=Greek}+").matcher("a\u03b1\u03b2b").replaceAll("#"))
     refused("\\p{InGreek}")
     /* \p{Alpha} is implemented and matches, so it is asserted the other way. */
     System.out.println("\\p{Alpha} -> " + Pattern.compile("\\p{Alpha}+").matcher("a1B").replaceAll("#"))
