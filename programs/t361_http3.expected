@@ -1,0 +1,11 @@
+huffman: x-token=www.example.com
+dynamic: x-dyn=v1 reqInsert=1
+settings-client-sees: qpackCap=4096 blocked=16 maxField=16384
+server-seen: POST /submit body=[hello-http3] x-custom=[first-value]
+response1: status=200 x-echo-path=/submit body=[echo:hello-http3] trailers=1 x-trailer
+response2: status=200 seen-path=/second x-custom=[first-value]
+after-cancel: cancelled=1 served=2 seen-path=/second
+response4: status=200 seen-path=/after-cancel x-custom=[still-here]
+settings-server-sees: qpackCap=4096 blocked=16 maxField=16384
+goaway: client-sees=0
+done

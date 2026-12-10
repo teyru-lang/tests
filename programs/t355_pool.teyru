@@ -1,0 +1,134 @@
+/* SimplePool (javax.sql.DataSource) and Migrator over the sqlite JDBC subset.
+ *
+ * There is no JDK twin for this program and no .java.ref beside it: pooling
+ * with a borrow timeout and a schema_migrations runner are this library's
+ * own shape, not JDK APIs with a twin to compile. javax.sql.DataSource and
+ * java.sql are real JDK interfaces, but the JDK ships no SQLite driver, so
+ * the same program compiled by javac would fail at run time with "No
+ * suitable driver found". The .expected beside this file is therefore
+ * hand-derived from the documented behaviour of SimplePool/Migrator in
+ * lib/72_pool.teyru and from SQLite's own messages where they surface; the
+ * migration timestamp is written by the migrator and never printed.
+ *
+ * The database lives in a mkdtemp directory and is deleted at the end; no
+ * path is printed. */
+import javax.sql.DataSource;
+class PoolTest {
+  public static void main(String[] args) {
+    Path dir = Files.createTempDirectory("teyru-t355")
+    Path db = dir.resolve("test.db")
+    String url = "jdbc:sqlite:" + db.toString()
+
+    SimplePool pool = new SimplePool(url, 2, 100L)
+    DataSource ds = pool
+    System.out.println("initial: live=" + pool.liveCount() + " idle=" + pool.idleCount() + " borrowed=" + pool.borrowedCount())
+
+    Connection c1 = ds.getConnection()
+    System.out.println("borrow1: live=" + pool.liveCount() + " idle=" + pool.idleCount() + " borrowed=" + pool.borrowedCount())
+    Connection c2 = pool.getConnection()
+    System.out.println("borrow2: live=" + pool.liveCount() + " idle=" + pool.idleCount() + " borrowed=" + pool.borrowedCount())
+
+    try {
+      pool.getConnection()
+      System.out.println("third borrow: accepted")
+    } catch (SQLException e) {
+      System.out.println("third borrow: " + e.getMessage())
+    }
+
+    // Return resets: an uncommitted insert on c1 is rolled back on close,
+    // and a statement taken from c1 is cut off once c1 is back in the pool.
+    Statement s1 = c1.createStatement()
+    s1.executeUpdate("CREATE TABLE probe (id INTEGER)")
+    s1.executeUpdate("INSERT INTO probe VALUES (1)")
+    s1.close()
+    c1.setAutoCommit(false)
+    Statement tx = c1.createStatement()
+    tx.executeUpdate("INSERT INTO probe VALUES (2)")
+    c1.close()
+    System.out.println("return1: live=" + pool.liveCount() + " idle=" + pool.idleCount() + " borrowed=" + pool.borrowedCount() + " closed=" + c1.isClosed())
+    c1.close()
+    System.out.println("double close: live=" + pool.liveCount() + " idle=" + pool.idleCount() + " borrowed=" + pool.borrowedCount())
+    try {
+      tx.executeUpdate("INSERT INTO probe VALUES (3)")
+      System.out.println("old statement: accepted")
+    } catch (SQLException e) {
+      System.out.println("old statement: " + e.getMessage())
+    }
+    tx.close()
+    Statement s2 = c2.createStatement()
+    ResultSet rs = s2.executeQuery("SELECT COUNT(*) FROM probe")
+    rs.next()
+    System.out.println("reset rollback count: " + rs.getInt(1))
+    rs.close()
+    s2.close()
+
+    Connection c3 = pool.getConnection()
+    System.out.println("reborrow: live=" + pool.liveCount() + " idle=" + pool.idleCount() + " borrowed=" + pool.borrowedCount())
+    c3.close()
+    c2.close()
+    System.out.println("all returned: live=" + pool.liveCount() + " idle=" + pool.idleCount() + " borrowed=" + pool.borrowedCount())
+
+    Connection mc = pool.getConnection()
+    Migration v1 = new Migration(1, "create_users", new String[] { "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)", "INSERT INTO users (id, name) VALUES (1, 'ada')" }, new String[] { "DROP TABLE users" })
+    Migration v2 = new Migration(2, "add_email", new String[] { "ALTER TABLE users ADD COLUMN email TEXT" }, new String[] { "ALTER TABLE users DROP COLUMN email" })
+    Migrator mig = new Migrator(mc, v1, v2)
+    System.out.println("migrate before: " + mig.currentVersion())
+    mig.migrate()
+    System.out.println("migrate after: " + mig.currentVersion())
+    Statement ms = mc.createStatement()
+    ResultSet urs = ms.executeQuery("SELECT name, email FROM users")
+    urs.next()
+    System.out.println("user row: " + urs.getString(1) + "," + urs.getString(2))
+    urs.close()
+    mig.migrate()
+    System.out.println("migrate re-run: " + mig.currentVersion())
+    mig.migrateTo(1)
+    System.out.println("downgraded: " + mig.currentVersion())
+    try {
+      ms.executeQuery("SELECT email FROM users")
+      System.out.println("email after downgrade: accepted")
+    } catch (SQLException e) {
+      System.out.println("email after downgrade: " + e.getMessage())
+    }
+    mig.migrateTo(2)
+    System.out.println("upgraded again: " + mig.currentVersion())
+    ms.close()
+
+    Migrator renamed = new Migrator(mc, new Migration(1, "create_users_renamed", v1.upSql, v1.downSql), v2)
+    try {
+      renamed.migrateTo(2)
+      System.out.println("renamed: accepted")
+    } catch (SQLException e) {
+      System.out.println("renamed: " + e.getMessage())
+    }
+    mc.close()
+    System.out.println("migrator returned: live=" + pool.liveCount() + " idle=" + pool.idleCount() + " borrowed=" + pool.borrowedCount())
+
+    // A gap (v1 then v3) is refused before anything is applied.
+    Connection mem = DriverManager.getConnection("jdbc:sqlite::memory:")
+    Migrator gapped = new Migrator(mem, v1, new Migration(3, "extra_table", new String[] { "CREATE TABLE extra (id INTEGER)" }, new String[] { "DROP TABLE extra" }))
+    try {
+      gapped.migrate()
+      System.out.println("gap: accepted")
+    } catch (SQLException e) {
+      System.out.println("gap: " + e.getMessage())
+    }
+    System.out.println("gap current: " + gapped.currentVersion())
+    mem.close()
+
+    pool.close()
+    System.out.println("pool closed: live=" + pool.liveCount() + " idle=" + pool.idleCount() + " borrowed=" + pool.borrowedCount() + " closed=" + pool.isClosed())
+    try {
+      pool.getConnection()
+      System.out.println("borrow after close: accepted")
+    } catch (SQLException e) {
+      System.out.println("borrow after close: " + e.getMessage())
+    }
+    pool.close()
+    System.out.println("pool double close: ok")
+
+    Files.delete(db)
+    Files.delete(dir)
+    System.out.println("cleaned: " +!Files.exists(dir))
+  }
+}

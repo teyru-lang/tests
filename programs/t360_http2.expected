@@ -1,0 +1,10 @@
+hpack -> x-foo=www.example.com ; x-foo=www.example.com
+GET /hello -> 200 [GET /hello seen=t360 big=0 body=[]] X-Echo=t360
+POST /echo -> 200 [POST /echo seen=t360 big=0 body=[payload-123]]
+GET /big -> 200 [GET /big seen=t360 big=120 body=[]] X-Pad=120
+ping ack ok
+GET /hello again -> 200 [GET /hello seen=t360 big=0 body=[]]
+goaway close ok
+GET /hello fresh -> 200 [GET /hello seen=t360 big=0 body=[]]
+server thread alive after join=false
+done

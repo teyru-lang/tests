@@ -367,10 +367,10 @@ class S {
     System.out.println("StreamSupport: " + viaSupport.collect(Collectors.<String>toList()));
     System.out.println("isParallel: " + names.stream().isParallel());
 
-    // Streams is Teyru's own door to a collection; both lines are this file's
-    // `names.stream()`.
+    // Streams is Teyru's own door to a collection; the twin writes
+    // `names.parallelStream()`.
     System.out.println("Streams.of: " + names.stream().limit(2).collect(Collectors.<String>toList()));
-    System.out.println("Streams.parallelStream: " + (names.stream().isParallel() == false) + " " + names.stream().count());
+    System.out.println("Streams.parallelStream: " + names.parallelStream().isParallel() + " " + names.parallelStream().count());
 
     // ----------------------------------------------------------- onClose/close
     final List<String> closed = new ArrayList<String>();

@@ -1,0 +1,75 @@
+/* Field hiding: a subclass field of the same name as a superclass field is
+   a second slot, not the same one. Access binds through the static type of
+   the receiver expression -- `this.x` and a bare `x` in Sub read Sub's slot,
+   the same names in Sup and through a Sup-typed variable read Sup's -- for
+   an int hidden by an int, a String hidden by a String, and an int hidden
+   by a String. Constructor order is pinned by initProbe/probe: the
+   superclass constructor has finished (its x is 11, not the initializer's
+   1) before Sub's initializers and body run. The reflection lines check
+   that each declaring class's field table names its own slot's offset. */
+class Sup {
+  public int x = 1
+  public String s = "sup-init"
+  public int n = 7
+
+  Sup() {
+    this.x = 11
+    this.s = "sup-ctor"
+    this.n = 111
+  }
+
+  int supX() {
+    return this.x
+  }
+  int supBareX() {
+    return x
+  }
+  String supS() {
+    return this.s
+  }
+  int supN() {
+    return this.n
+  }
+}
+
+class Sub extends Sup {
+  public int x = 2
+  public String s = "sub-init"
+  public String n = "sub-n-init"
+  int initProbe = ((Sup) this).x
+  int probe = 0
+
+  Sub() {
+    this.x = 22
+    this.s = "sub-ctor"
+    this.n = "sub-n-ctor"
+    this.probe = ((Sup) this).x * 1000 + this.x
+  }
+
+  int subX() {
+    return this.x
+  }
+  int subBareX() {
+    return x
+  }
+  String subS() {
+    return this.s
+  }
+}
+
+class HidingTest {
+  public static void main(String[] a) throws Exception {
+    Sub sub = new Sub()
+    Sup sup = sub
+    System.out.println("x sup/sub/this/bare=" + sup.x + "/" + sub.x + "/" + sub.supX() + "/" + sub.subX() + "/" + sub.supBareX() + "/" + sub.subBareX())
+    System.out.println("s sup/sub=" + sup.s + "/" + sub.s + "/" + sub.supS() + "/" + sub.subS())
+    System.out.println("n sup/sub=" + sup.n + "/" + sub.n + "/" + sub.supN())
+    System.out.println("initProbe=" + sub.initProbe + " probe=" + sub.probe)
+    sup.x = 33
+    sub.s = "sub-changed"
+    System.out.println("after sup.x=33,sub.s=changed: " + sup.x + "/" + sub.x + "/" + sup.s + "/" + sub.s)
+    System.out.println("refl x sub/sup=" + Sub.class.getDeclaredField("x").get(sub) + "/" + Sup.class.getDeclaredField("x").get(sub))
+    System.out.println("refl s sub/sup=" + Sub.class.getDeclaredField("s").get(sub) + "/" + Sup.class.getDeclaredField("s").get(sub))
+    System.out.println("refl getField x=" + Sub.class.getField("x").get(sub))
+  }
+}

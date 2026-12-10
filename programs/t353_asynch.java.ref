@@ -1,0 +1,219 @@
+// The Java this case was taken from, run by the JDK that produced the
+// .expected file beside it:
+//
+//   cp tests/programs/t353_asynch.java.ref /tmp/T353AsyncChannels.java
+//   javac -d /tmp/out /tmp/T353AsyncChannels.java
+//   java -cp /tmp/out T353AsyncChannels
+//
+// The Teyru twin differs only where the JDK's own signatures differ: its
+// AsynchronousFileChannel.open takes the executor beside a varargs option
+// list instead of a Set, its CountDownLatch.await and its
+// ExecutorService.awaitTermination take milliseconds instead of a TimeUnit,
+// its for loops separate their clauses with colons, and its handlers are
+// named recorder classes where this file writes anonymous ones. The output
+// is the same.
+
+import java.nio.ByteBuffer;
+import java.nio.channels.AsynchronousFileChannel;
+import java.nio.channels.AsynchronousSocketChannel;
+import java.nio.channels.CompletionHandler;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+
+class T353AsyncChannels {
+  static String text(ByteBuffer b) {
+    String s = "";
+    while (b.hasRemaining()) {
+      s += (char) b.get();
+    }
+    return s;
+  }
+
+  static String bytes(byte[] b, int n) {
+    String s = "";
+    for (int i = 0; i < n; i++) {
+      s += (char) b[i];
+    }
+    return s;
+  }
+
+  public static void main(String[] a) throws Exception {
+    Path p = Path.of("t353.tmp");
+    Files.deleteIfExists(p);
+    ExecutorService ex = Executors.newFixedThreadPool(2);
+    AsynchronousFileChannel ch = AsynchronousFileChannel.open(p, Set.of(StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE), ex);
+
+    Future<Integer> wf = ch.write(ByteBuffer.wrap("0123456789".getBytes()), 0L);
+    System.out.println("asyncWrite=" + wf.get());
+    ByteBuffer rb = ByteBuffer.allocate(10);
+    Future<Integer> rf = ch.read(rb, 0L);
+    System.out.println("asyncRead=" + rf.get());
+    rb.flip();
+    System.out.println("asyncData=" + text(rb));
+
+    CountDownLatch wl = new CountDownLatch(1);
+    String[] wseen = new String[1];
+    ch.write(ByteBuffer.wrap("ABC".getBytes()), 3L, "watt", new CompletionHandler<Integer, Object>() {
+      public void completed(Integer result, Object attachment) {
+        wseen[0] = attachment + ":" + result;
+        wl.countDown();
+      }
+      public void failed(Throwable exc, Object attachment) {
+        wseen[0] = attachment + ":failed:" + exc.getClass().getSimpleName();
+        wl.countDown();
+      }
+    });
+    System.out.println("handlerWriteReady=" + wl.await(5L, TimeUnit.SECONDS) + " " + wseen[0]);
+
+    CountDownLatch rl = new CountDownLatch(1);
+    String[] rseen = new String[1];
+    ByteBuffer hb = ByteBuffer.allocate(10);
+    ch.read(hb, 0L, "ratt", new CompletionHandler<Integer, Object>() {
+      public void completed(Integer result, Object attachment) {
+        rseen[0] = attachment + ":" + result;
+        rl.countDown();
+      }
+      public void failed(Throwable exc, Object attachment) {
+        rseen[0] = attachment + ":failed:" + exc.getClass().getSimpleName();
+        rl.countDown();
+      }
+    });
+    boolean readReady = rl.await(5L, TimeUnit.SECONDS);
+    hb.flip();
+    System.out.println("handlerReadReady=" + readReady + " " + rseen[0] + " data=" + text(hb));
+
+    try {
+      ch.write(ByteBuffer.wrap("x".getBytes()), -1L);
+      System.out.println("negPos=none");
+    } catch (IllegalArgumentException e) {
+      System.out.println("negPos=" + e.getClass().getSimpleName());
+    }
+
+    AsynchronousFileChannel ro = AsynchronousFileChannel.open(p, Set.of(StandardOpenOption.READ), ex);
+    try {
+      ro.write(ByteBuffer.wrap("x".getBytes()), 0L);
+      System.out.println("roWrite=none");
+    } catch (Exception e) {
+      System.out.println("roWrite=" + e.getClass().getSimpleName());
+    }
+    ro.close();
+
+    AsynchronousFileChannel wo = AsynchronousFileChannel.open(p, Set.of(StandardOpenOption.WRITE), ex);
+    try {
+      wo.read(ByteBuffer.allocate(4), 0L);
+      System.out.println("woRead=none");
+    } catch (Exception e) {
+      System.out.println("woRead=" + e.getClass().getSimpleName());
+    }
+    wo.close();
+
+    ch.close();
+    System.out.println("fileOpen=" + ch.isOpen());
+    try {
+      ch.read(ByteBuffer.allocate(4), 0L).get();
+      System.out.println("closedFuture=none");
+    } catch (ExecutionException e) {
+      System.out.println("closedFuture=" + e.getCause().getClass().getSimpleName());
+    }
+
+    CountDownLatch cl = new CountDownLatch(1);
+    String[] cseen = new String[1];
+    ch.read(ByteBuffer.allocate(4), 0L, "catt", new CompletionHandler<Integer, Object>() {
+      public void completed(Integer result, Object attachment) {
+        cseen[0] = attachment + ":" + result;
+        cl.countDown();
+      }
+      public void failed(Throwable exc, Object attachment) {
+        cseen[0] = attachment + ":failed:" + exc.getClass().getSimpleName();
+        cl.countDown();
+      }
+    });
+    System.out.println("closedHandlerReady=" + cl.await(5L, TimeUnit.SECONDS) + " " + cseen[0]);
+
+    ServerSocket srv = new ServerSocket(0);
+    int port = srv.getLocalPort();
+    AsynchronousSocketChannel sc = AsynchronousSocketChannel.open();
+    CountDownLatch kl = new CountDownLatch(1);
+    String[] kseen = new String[1];
+    sc.connect(new InetSocketAddress("127.0.0.1", port), "katt", new CompletionHandler<Void, Object>() {
+      public void completed(Void result, Object attachment) {
+        kseen[0] = attachment + ":connected";
+        kl.countDown();
+      }
+      public void failed(Throwable exc, Object attachment) {
+        kseen[0] = attachment + ":failed:" + exc.getClass().getSimpleName();
+        kl.countDown();
+      }
+    });
+    boolean connectReady = kl.await(5L, TimeUnit.SECONDS);
+    Socket accepted = srv.accept();
+    System.out.println("connectReady=" + connectReady + " " + kseen[0]);
+
+    try {
+      sc.connect(new InetSocketAddress("127.0.0.1", port));
+      System.out.println("againConnect=none");
+    } catch (Exception e) {
+      System.out.println("againConnect=" + e.getClass().getSimpleName());
+    }
+
+    System.out.println("sockWrite=" + sc.write(ByteBuffer.wrap("ping".getBytes())).get());
+    byte[] buf = new byte[4];
+    int off = 0;
+    while (off < 4) {
+      int n = accepted.getInputStream().read(buf, off, 4 - off);
+      if (n < 0) {
+        break;
+      }
+      off += n;
+    }
+    System.out.println("serverRead=" + bytes(buf, off));
+    accepted.getOutputStream().write("pong".getBytes());
+    accepted.getOutputStream().flush();
+
+    CountDownLatch sl = new CountDownLatch(1);
+    String[] sseen = new String[1];
+    ByteBuffer sb = ByteBuffer.allocate(4);
+    sc.read(sb, "satt", new CompletionHandler<Integer, Object>() {
+      public void completed(Integer result, Object attachment) {
+        sseen[0] = attachment + ":" + result;
+        sl.countDown();
+      }
+      public void failed(Throwable exc, Object attachment) {
+        sseen[0] = attachment + ":failed:" + exc.getClass().getSimpleName();
+        sl.countDown();
+      }
+    });
+    boolean sockReadReady = sl.await(5L, TimeUnit.SECONDS);
+    sb.flip();
+    System.out.println("sockReadReady=" + sockReadReady + " " + sseen[0] + " data=" + text(sb));
+
+    AsynchronousSocketChannel fresh = AsynchronousSocketChannel.open();
+    try {
+      fresh.read(ByteBuffer.allocate(4));
+      System.out.println("notYetRead=none");
+    } catch (Exception e) {
+      System.out.println("notYetRead=" + e.getClass().getSimpleName());
+    }
+    fresh.close();
+
+    sc.close();
+    System.out.println("sockOpen=" + sc.isOpen());
+    accepted.close();
+    srv.close();
+
+    ex.shutdown();
+    System.out.println("poolDone=" + ex.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS));
+    System.out.println("deleted=" + Files.deleteIfExists(p));
+  }
+}

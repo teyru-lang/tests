@@ -1,0 +1,25 @@
+initial: live=0 idle=0 borrowed=0
+borrow1: live=1 idle=0 borrowed=1
+borrow2: live=2 idle=0 borrowed=2
+third borrow: timed out after 100 ms waiting for a connection from pool of size 2
+return1: live=2 idle=1 borrowed=1 closed=true
+double close: live=2 idle=1 borrowed=1
+old statement: connection is closed
+reset rollback count: 1
+reborrow: live=2 idle=0 borrowed=2
+all returned: live=2 idle=2 borrowed=0
+migrate before: 0
+migrate after: 2
+user row: ada,null
+migrate re-run: 2
+downgraded: 1
+email after downgrade: no such column: email
+upgraded again: 2
+renamed: migration 1 already applied with different name: applied 'create_users', provided 'create_users_renamed'
+migrator returned: live=2 idle=2 borrowed=0
+gap: migration gap: missing version 2 (current 0, target 3)
+gap current: 0
+pool closed: live=0 idle=0 borrowed=0 closed=true
+borrow after close: pool is closed
+pool double close: ok
+cleaned: true

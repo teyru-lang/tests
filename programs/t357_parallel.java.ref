@@ -1,0 +1,75 @@
+// The Java this case was taken from, run by the JDK that produced the
+// .expected file beside it:
+//
+//   cp tests/programs/t357_parallel.java.ref /tmp/ParallelStreamTest.java
+//   javac -d /tmp/out /tmp/ParallelStreamTest.java
+//   java -cp /tmp/out ParallelStreamTest
+//
+// The Teyru twin is t357_parallel.teyru. The one deliberate omission: a
+// parallel terminal operation on a genuinely unbounded stream, which Teyru
+// refuses with IllegalStateException instead of materializing forever. There
+// is no JDK output for that case to agree with -- this program would never
+// finish printing it -- so it is in neither program. The bounded half
+// (iterate(...).limit(100).parallel()) is here.
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Enumeration;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
+class ParallelStreamTest {
+  public static void main(String[] args) {
+    List<Integer> nums = new ArrayList<>();
+    for (int i = 1; i <= 100; i++) {
+      nums.add(Integer.valueOf(i));
+    }
+
+    System.out.println("seqParallel=" + nums.stream().isParallel());
+    System.out.println("parParallel=" + nums.stream().parallel().isParallel());
+    System.out.println("parSeqParallel=" + nums.stream().parallel().sequential().isParallel());
+    System.out.println("derivedParallel=" + nums.stream().parallel().filter(n -> n.intValue() % 2 == 0).isParallel());
+    System.out.println("streamsParParallel=" + nums.parallelStream().isParallel());
+
+    System.out.println("seqSum=" + nums.stream().reduce(0, (a, b) -> Integer.valueOf(a.intValue() + b.intValue())));
+    System.out.println("seqCount=" + nums.stream().count());
+
+    System.out.println("sum=" + nums.stream().parallel().reduce(0, (a, b) -> Integer.valueOf(a.intValue() + b.intValue())));
+    System.out.println("sumOpt=" + nums.stream().parallel().reduce((a, b) -> Integer.valueOf(a.intValue() + b.intValue())).get());
+    System.out.println("countEvens=" + nums.stream().parallel().filter(n -> n.intValue() % 2 == 0).count());
+
+    List<Integer> collected = nums.stream().parallel().collect(Collectors.<Integer>toList());
+    Collections.sort(collected);
+    System.out.println("collectSorted=" + collected);
+
+    List<Integer> listed = new ArrayList<>(nums.stream().parallel().toList());
+    Collections.sort(listed);
+    System.out.println("toListSorted=" + listed);
+
+    System.out.println("intPar=" + IntStream.range(1, 101).parallel().isParallel());
+    System.out.println("intSeqPar=" + IntStream.range(1, 101).isParallel());
+    System.out.println("intSum=" + IntStream.range(1, 101).parallel().sum());
+
+    System.out.println("iterateLimitCount=" + Stream.iterate(1, n -> Integer.valueOf(n.intValue() + 1)).limit(100).parallel().count());
+
+    ConcurrentHashMap<Integer, Integer> squares = new ConcurrentHashMap<>();
+    nums.stream().parallel().forEach(n -> squares.put(n, Integer.valueOf(n.intValue() * n.intValue())));
+    List<Integer> keys = new ArrayList<>();
+    Enumeration<Integer> en = squares.keys();
+    while (en.hasMoreElements()) {
+      keys.add(en.nextElement());
+    }
+    Collections.sort(keys);
+    int squareSum = 0;
+    for (int i = 0; i < keys.size(); i++) {
+      squareSum = squareSum + squares.get(keys.get(i)).intValue();
+    }
+    System.out.println("squaresSize=" + squares.size());
+    System.out.println("squaresFirst=" + squares.get(keys.get(0)));
+    System.out.println("squaresLast=" + squares.get(keys.get(keys.size() - 1)));
+    System.out.println("squaresSum=" + squareSum);
+  }
+}

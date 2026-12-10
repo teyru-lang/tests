@@ -1,0 +1,8 @@
+x sup/sub/this/bare=11/22/11/22/11/22
+s sup/sub=sup-ctor/sub-ctor/sup-ctor/sub-ctor
+n sup/sub=111/sub-n-ctor/111
+initProbe=11 probe=11022
+after sup.x=33,sub.s=changed: 33/22/sup-ctor/sub-changed
+refl x sub/sup=22/33
+refl s sub/sup=sub-changed/sup-ctor
+refl getField x=22

@@ -1,0 +1,9 @@
+settings-client-sees: qpackCap=4096 blocked=16 maxField=16384
+response1: status=200 x-echo-path=/hello body=[echo:]
+server-seen: GET /hello x-custom=[over-quic]
+response2: status=200 body=[echo:hello-http3-quic]
+server-seen2: POST /submit body=[hello-http3-quic]
+settings-server-sees: qpackCap=4096 blocked=16 maxField=16384
+goaway: client-sees=0
+served: 2
+done

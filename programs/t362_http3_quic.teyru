@@ -1,0 +1,154 @@
+import teyru.*
+
+/* HTTP/3 over real QUIC on UDP loopback: Http3QuicFactory (ngtcp2 through
+ * internal/runtime/src/tyrt_quic.c) carrying this library's own RFC 9114
+ * framing and QPACK, server thread against client thread.
+ *
+ * There is no .java.ref twin: OpenJDK 21 ships no HTTP/3 client or server
+ * to run one against. The .expected values are derived by hand from
+ * RFC 9000 (QUIC, via ngtcp2 on both ends), RFC 9114 section 7.2.4.1
+ * (SETTINGS ids 0x01/0x06/0x07 and the values Http3Connection sends) and
+ * RFC 9204 (QPACK), exactly as t361_http3 derives its loopback lines.
+ *
+ * The certificate and key are the constants t207_http_server_certificate
+ * uses (openssl req -x509 ... -subj "/CN=teyru test"), written to a temp
+ * directory because the suite hands a program its sources and nothing
+ * else. The client is given the certificate as its trust file, so the
+ * handshake verifies it. The port is asked for (serverPort), never
+ * printed, so two runs produce the same bytes. GOAWAY is sent by the
+ * server thread itself after the second response: a GOAWAY written from
+ * the main thread would race the server thread's pump on the same
+ * connection queues. */
+class QuicEchoHandler implements Http3RequestHandler {
+  String seenMethod = ""
+  String seenPath = ""
+  String seenBody = ""
+  String seenCustom = ""
+
+  public Http3Response handle(Http3Request req) {
+    seenMethod = req.method
+    seenPath = req.path
+    seenBody = new String(req.body)
+    seenCustom = req.header("x-custom")
+    Http3Response resp = new Http3Response()
+    resp.status = 200
+    resp.fields.add(new String[] { "content-type", "text/plain" })
+    resp.fields.add(new String[] { "x-echo-path", req.path })
+    resp.body = ("echo:" + seenBody).getBytes()
+    return resp
+  }
+}
+
+class QuicServerTask implements Runnable {
+  Http3Server server = null
+  Http3QuicFactory factory = null
+
+  public QuicServerTask(Http3Server server, Http3QuicFactory factory) {
+    this.server = server
+    this.factory = factory
+  }
+
+  public void run() {
+    try {
+      while (true) {
+        boolean served = server.serveOnce()
+        if (served && server.requestsServed >= 2) server.goaway(0)
+      }
+    } catch (Http3TransportException e) {
+      // factory.shutdown() from the main thread: the pump refused by
+      // name, which is the stop signal this loop runs on.
+    } catch (Exception e) {
+      System.out.println("server task died: " + e.getClass().getName() + ": " + e.getMessage())
+    }
+  }
+}
+
+class T362 {
+  static ArrayList<String[]> hdrs(String name, String value) {
+    ArrayList<String[]> h = new ArrayList<String[]>()
+    h.add(new String[] { name, value })
+    return h
+  }
+
+  static String write(Path dir, String name, String text) {
+    String path = File.join(dir.toString(), name)
+    Files.writeString(path, text + "\n")
+    return path
+  }
+
+  public static void main(String[] args) {
+    Path dir = Files.createTempDirectory("t362-")
+    String cert = write(dir, "cert.pem", CERT)
+    String key = write(dir, "key.pem", KEY)
+
+    Http3QuicFactory serverFactory = Http3QuicFactory.server("127.0.0.1", 0, cert, key)
+    int port = serverFactory.serverPort()
+    QuicEchoHandler handler = new QuicEchoHandler()
+    Http3Server server = new Http3Server(serverFactory, handler)
+    QuicServerTask task = new QuicServerTask(server, serverFactory)
+    Thread serving = new Thread(task, "quic-server")
+    serving.start()
+
+    Http3QuicFactory clientFactory = Http3QuicFactory.client("127.0.0.1", port, "localhost", cert)
+    Http3Client client = new Http3Client(clientFactory)
+
+    long r1 = client.sendRequest("GET", "https", "127.0.0.1", "/hello",
+      hdrs("x-custom", "over-quic"), new byte[0])
+    Http3Response resp1 = client.readResponse(r1)
+    System.out.println("settings-client-sees: qpackCap=" + client.peerSetting(0x01)
+      + " blocked=" + client.peerSetting(0x07) + " maxField=" + client.peerSetting(0x06))
+    System.out.println("response1: status=" + resp1.status + " x-echo-path=" + resp1.header("x-echo-path")
+      + " body=[" + new String(resp1.body) + "]")
+    System.out.println("server-seen: " + handler.seenMethod + " " + handler.seenPath
+      + " x-custom=[" + handler.seenCustom + "]")
+
+    long r2 = client.sendRequest("POST", "https", "127.0.0.1", "/submit",
+      hdrs("x-custom", "over-quic"), "hello-http3-quic".getBytes())
+    Http3Response resp2 = client.readResponse(r2)
+    System.out.println("response2: status=" + resp2.status + " body=[" + new String(resp2.body) + "]")
+    System.out.println("server-seen2: " + handler.seenMethod + " " + handler.seenPath
+      + " body=[" + handler.seenBody + "]")
+    System.out.println("settings-server-sees: qpackCap=" + server.peerSetting(0x01)
+      + " blocked=" + server.peerSetting(0x07) + " maxField=" + server.peerSetting(0x06))
+
+    long deadline = System.currentTimeMillis() + 5000
+    while (client.goawayStreamId() < 0 && System.currentTimeMillis() < deadline) {
+      client.pump()
+    }
+    System.out.println("goaway: client-sees=" + client.goawayStreamId())
+
+    serverFactory.shutdown()
+    serving.join()
+    System.out.println("served: " + server.requestsServed)
+    clientFactory.close()
+    serverFactory.close()
+
+    Files.delete(cert)
+    Files.delete(key)
+    Files.delete(dir.toString())
+    System.out.println("done")
+  }
+
+  // The pair t207 uses: made with `openssl req -x509 ... -subj
+  // "/CN=teyru test"`, EC P-256, self-signed.
+  static final String CERT = """
+-----BEGIN CERTIFICATE-----
+MIIBkjCCATigAwIBAgIUY7HGBQ3Vv5DJjs7pao+ZNTzCKoEwCgYIKoZIzj0EAwIw
+FTETMBEGA1UEAwwKdGV5cnUgdGVzdDAgFw0yNjA5MTUwOTIwNDVaGA8yMTI2MDgy
+MjA5MjA0NVowFTETMBEGA1UEAwwKdGV5cnUgdGVzdDBZMBMGByqGSM49AgEGCCqG
+SM49AwEHA0IABJezzdg2dsElVPGyfjROwkR9N9cCIomuCOHx6RHdcU4KLd1VXLhM
+2Kx0j3bk+SmJI74AYl7ArzS6pU8PYRza7IKjZDBiMB0GA1UdDgQWBBRg5tBK8emj
+sUSGgvHw5c/7/JRD2zAfBgNVHSMEGDAWgBRg5tBK8emjsUSGgvHw5c/7/JRD2zAP
+BgNVHRMBAf8EBTADAQH/MA8GA1UdEQQIMAaHBH8AAAEwCgYIKoZIzj0EAwIDSAAw
+RQIgbzpcPuILKcnRNrcBl+UcVwni/cMcawupurQo2TerQy8CIQDyAiTfgr+nPHG4
+lZFpZl+H059fk9Fa1VppxipgALyQcQ==
+-----END CERTIFICATE-----
+"""
+  static final String KEY = """
+-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgX6cwTKzUxknb+0uT
+gzkvtOggWp3vg2CodL3Fn/WJ+RmhRANCAASXs83YNnbBJVTxsn40TsJEfTfXAiKJ
+rgjh8ekR3XFOCi3dVVy4TNisdI925PkpiSO+AGJewK80uqVPD2Ec2uyC
+-----END PRIVATE KEY-----
+"""
+}

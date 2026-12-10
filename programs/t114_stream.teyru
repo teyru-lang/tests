@@ -17,7 +17,6 @@
    only extra API is `Streams.of(list)` / `Streams.parallelStream(list)`, this
    dialect's own door to a collection (`list.stream()` is the same call, and
    the twin writes that). */
-
 package teyru
 
 class T114 {
@@ -32,7 +31,7 @@ class T114 {
     return xs
   }
 
-  static <T extends Comparable<T>> List<T> sortedKeys(Set<T> keys) {
+  static < T extends Comparable<T>> List<T> sortedKeys(Set<T> keys) {
     List<T> out = new ArrayList<T>(keys)
     Collections.sort(out)
     return out
@@ -40,39 +39,39 @@ class T114 {
 
   public static void main(String[] args) {
     List<String> names = names()
-    Comparator<String> nat = Comparator.<String>naturalOrder()
-    Comparator<String> byLen = Comparator.<String, Integer>comparing(s -> Integer.valueOf(s.length()))
+    Comparator<String> nat = Comparator.<String> naturalOrder()
+    Comparator<String> byLen = Comparator.<String, Integer> comparing(s -> Integer.valueOf(s.length()))
 
     // ------------------------------------------------------------- filter/map
-    List<String> shouty = names.stream().filter(s -> s.length() > 3).map(s -> s.toUpperCase()).collect(Collectors.<String>toList())
+    List<String> shouty = names.stream().filter(s -> s.length() > 3).map(s -> s.toUpperCase()).collect(Collectors.<String> toList())
     System.out.println("filter-map: " + shouty)
 
     // The filter is total, so the stream is empty and not null.
-    System.out.println("filter-none: " + names.stream().filter(s -> s.length() > 99).collect(Collectors.<String>toList()))
+    System.out.println("filter-none: " + names.stream().filter(s -> s.length() > 99).collect(Collectors.<String> toList()))
     System.out.println("count: " + names.stream().count())
 
     // -------------------------------------------------------------- laziness
     // The peek before the filter sees every element; the one after sees only
     // what the filter let through. Nothing runs until the terminal operation.
     List<String> trace = new ArrayList<String>()
-    List<String> kept = names.stream().peek(s -> trace.add("in:" + s)).filter(s -> s.length() == 3).peek(s -> trace.add("out:" + s)).collect(Collectors.<String>toList())
+    List<String> kept = names.stream().peek(s -> trace.add("in:" + s)).filter(s -> s.length() == 3).peek(s -> trace.add("out:" + s)).collect(Collectors.<String> toList())
     System.out.println("kept: " + kept)
     System.out.println("trace: " + trace)
 
     // limit stops an infinite iterate, which is only possible because the
     // pipeline pulls.
-    System.out.println("iterate: " + Stream.iterate(1, n -> n * 2).limit(6).collect(Collectors.<Integer>toList()))
+    System.out.println("iterate: " + Stream.iterate(1, n -> n * 2).limit(6).collect(Collectors.<Integer> toList()))
 
     // The three-argument iterate tests the seed before handing it out.
-    System.out.println("iterate3: " + Stream.iterate(0, n -> n < 5, n -> n + 1).collect(Collectors.<Integer>toList()))
-    System.out.println("iterate3-zero: " + Stream.iterate(9, n -> n < 5, n -> n + 1).collect(Collectors.<Integer>toList()))
+    System.out.println("iterate3: " + Stream.iterate(0, n -> n < 5, n -> n + 1).collect(Collectors.<Integer> toList()))
+    System.out.println("iterate3-zero: " + Stream.iterate(9, n -> n < 5, n -> n + 1).collect(Collectors.<Integer> toList()))
 
     // generate is infinite too, and findFirst is what ends it.
-    System.out.println("generate: " + Stream.generate(() -> "x").limit(3).collect(Collectors.<String>toList()))
+    System.out.println("generate: " + Stream.generate(() -> "x").limit(3).collect(Collectors.<String> toList()))
     System.out.println("findFirst: " + Stream.generate(() -> "first").findFirst())
 
     // takeWhile on an infinite stream: the predicate is what stops it.
-    System.out.println("takeWhile-inf: " + Stream.iterate(1, n -> n + 1).takeWhile(n -> n < 5).collect(Collectors.<Integer>toList()))
+    System.out.println("takeWhile-inf: " + Stream.iterate(1, n -> n + 1).takeWhile(n -> n < 5).collect(Collectors.<Integer> toList()))
 
     // -------------------------------------------- sorted, distinct, skip, limit
     List<String> shuffled = new ArrayList<String>()
@@ -83,22 +82,22 @@ class T114 {
     shuffled.add("date")
     shuffled.add("fig")
 
-    System.out.println("sorted: " + shuffled.stream().sorted().collect(Collectors.<String>toList()))
-    System.out.println("sorted-rev: " + shuffled.stream().sorted(Collections.<String>reverseOrder()).collect(Collectors.<String>toList()))
-    System.out.println("sorted-len: " + shuffled.stream().sorted(byLen).collect(Collectors.<String>toList()))
-    System.out.println("distinct: " + shuffled.stream().distinct().collect(Collectors.<String>toList()))
-    System.out.println("skip: " + shuffled.stream().skip(2).collect(Collectors.<String>toList()))
-    System.out.println("limit: " + shuffled.stream().limit(2).collect(Collectors.<String>toList()))
-    System.out.println("skip-limit: " + shuffled.stream().skip(1).limit(3).collect(Collectors.<String>toList()))
-    System.out.println("skip-past: " + shuffled.stream().skip(99).collect(Collectors.<String>toList()))
+    System.out.println("sorted: " + shuffled.stream().sorted().collect(Collectors.<String> toList()))
+    System.out.println("sorted-rev: " + shuffled.stream().sorted(Collections.<String> reverseOrder()).collect(Collectors.<String> toList()))
+    System.out.println("sorted-len: " + shuffled.stream().sorted(byLen).collect(Collectors.<String> toList()))
+    System.out.println("distinct: " + shuffled.stream().distinct().collect(Collectors.<String> toList()))
+    System.out.println("skip: " + shuffled.stream().skip(2).collect(Collectors.<String> toList()))
+    System.out.println("limit: " + shuffled.stream().limit(2).collect(Collectors.<String> toList()))
+    System.out.println("skip-limit: " + shuffled.stream().skip(1).limit(3).collect(Collectors.<String> toList()))
+    System.out.println("skip-past: " + shuffled.stream().skip(99).collect(Collectors.<String> toList()))
 
     // --------------------------------------------------- takeWhile / dropWhile
-    System.out.println("takeWhile: " + shuffled.stream().takeWhile(s -> s.length() == 4).collect(Collectors.<String>toList()))
-    System.out.println("dropWhile: " + shuffled.stream().dropWhile(s -> s.length() == 4).collect(Collectors.<String>toList()))
+    System.out.println("takeWhile: " + shuffled.stream().takeWhile(s -> s.length() == 4).collect(Collectors.<String> toList()))
+    System.out.println("dropWhile: " + shuffled.stream().dropWhile(s -> s.length() == 4).collect(Collectors.<String> toList()))
     // The predicate is false for the first element, so dropWhile keeps all of
     // them and takeWhile keeps none.
-    System.out.println("takeWhile-first: " + shuffled.stream().takeWhile(s -> s.length() == 99).collect(Collectors.<String>toList()))
-    System.out.println("dropWhile-first: " + shuffled.stream().dropWhile(s -> s.length() == 99).collect(Collectors.<String>toList()))
+    System.out.println("takeWhile-first: " + shuffled.stream().takeWhile(s -> s.length() == 99).collect(Collectors.<String> toList()))
+    System.out.println("dropWhile-first: " + shuffled.stream().dropWhile(s -> s.length() == 99).collect(Collectors.<String> toList()))
 
     // ----------------------------------------------------------------- flatMap
     List<String> words = new ArrayList<String>()
@@ -109,7 +108,7 @@ class T114 {
     // shape that still needs the type written down. The twin writes the same
     // lambda inline, where javac infers its way through in one step.
     Function<String, Stream<String>> splitter = w -> Stream.of(w.split(" "))
-    System.out.println("flatMap: " + words.stream().flatMap(splitter).collect(Collectors.<String>toList()))
+    System.out.println("flatMap: " + words.stream().flatMap(splitter).collect(Collectors.<String> toList()))
     System.out.println("flatMap-count: " + words.stream().flatMap(splitter).count())
 
     // ------------------------------------------------------------------ reduce
@@ -128,7 +127,7 @@ class T114 {
     Supplier<StringBuilder> maker = StringBuilder::new
     StringBuilder concat = names.stream().collect(maker, (sb, s) -> {
       sb.append(s)
-      sb.append(";")
+        sb.append(";")
     }, (a, b) -> a.append(b))
     System.out.println("collect-3: " + concat)
 
@@ -169,21 +168,21 @@ class T114 {
     System.out.println("toSet: " + sortedKeys(initials))
     // The collector builds its own set, so it is printed sorted: which set that
     // is (hash or insertion order) is not part of the contract.
-    System.out.println("toSet-collector: " + sortedKeys(names.stream().collect(Collectors.<String>toSet())))
+    System.out.println("toSet-collector: " + sortedKeys(names.stream().collect(Collectors.<String> toSet())))
 
     // -------------------------------------------------------- to a collection
-    List<String> collected = names.stream().filter(s -> s.length() == 3).collect(Collectors.<String, List<String>>toCollection(() -> new ArrayList<String>()))
+    List<String> collected = names.stream().filter(s -> s.length() == 3).collect(Collectors.<String, List<String>> toCollection(() -> new ArrayList<String>()))
     System.out.println("toCollection: " + collected)
 
     // ------------------------------------------------------------------ toMap
-    Map<String, Integer> lengths = names.stream().collect(Collectors.<String, String, Integer>toMap(s -> s, s -> Integer.valueOf(s.length())))
+    Map<String, Integer> lengths = names.stream().collect(Collectors.<String, String, Integer> toMap(s -> s, s -> Integer.valueOf(s.length())))
     List<String> keys = sortedKeys(lengths.keySet())
     System.out.println("toMap:")
     for (String k : keys) {
       System.out.println("  " + k + "=" + lengths.get(k))
     }
     // The three-argument form decides what a duplicate key means.
-    Map<Integer, String> merged = shuffled.stream().collect(Collectors.<String, Integer, String>toMap(s -> Integer.valueOf(s.length()), s -> s, (a, b) -> a + "/" + b))
+    Map<Integer, String> merged = shuffled.stream().collect(Collectors.<String, Integer, String> toMap(s -> Integer.valueOf(s.length()), s -> s, (a, b) -> a + "/" + b))
     List<Integer> mkeys = sortedKeys(merged.keySet())
     System.out.println("toMap-merge:")
     for (Integer k : mkeys) {
@@ -191,30 +190,30 @@ class T114 {
     }
 
     // -------------------------------------------------------------- counting
-    System.out.println("counting: " + names.stream().collect(Collectors.<String>counting()))
-    System.out.println("counting-empty: " + names.stream().filter(s -> s.isEmpty()).collect(Collectors.<String>counting()))
+    System.out.println("counting: " + names.stream().collect(Collectors.<String> counting()))
+    System.out.println("counting-empty: " + names.stream().filter(s -> s.isEmpty()).collect(Collectors.<String> counting()))
 
     // ------------------------------------------------------------ summing
-    System.out.println("summingInt: " + names.stream().collect(Collectors.<String>summingInt(s -> s.length())))
-    System.out.println("summingLong: " + names.stream().collect(Collectors.<String>summingLong(s -> s.length())))
-    System.out.println("summingDouble: " + names.stream().collect(Collectors.<String>summingDouble(s -> s.length())))
-    System.out.println("summingInt-empty: " + names.stream().filter(s -> s.isEmpty()).collect(Collectors.<String>summingInt(s -> s.length())))
+    System.out.println("summingInt: " + names.stream().collect(Collectors.<String> summingInt(s -> s.length())))
+    System.out.println("summingLong: " + names.stream().collect(Collectors.<String> summingLong(s -> s.length())))
+    System.out.println("summingDouble: " + names.stream().collect(Collectors.<String> summingDouble(s -> s.length())))
+    System.out.println("summingInt-empty: " + names.stream().filter(s -> s.isEmpty()).collect(Collectors.<String> summingInt(s -> s.length())))
 
     // ----------------------------------------------------------- averaging
-    System.out.println("averagingInt: " + names.stream().collect(Collectors.<String>averagingInt(s -> s.length())))
-    System.out.println("averagingLong: " + names.stream().collect(Collectors.<String>averagingLong(s -> s.length())))
-    System.out.println("averagingDouble: " + names.stream().collect(Collectors.<String>averagingDouble(s -> s.length())))
-    System.out.println("averagingInt-empty: " + names.stream().filter(s -> s.isEmpty()).collect(Collectors.<String>averagingInt(s -> s.length())))
+    System.out.println("averagingInt: " + names.stream().collect(Collectors.<String> averagingInt(s -> s.length())))
+    System.out.println("averagingLong: " + names.stream().collect(Collectors.<String> averagingLong(s -> s.length())))
+    System.out.println("averagingDouble: " + names.stream().collect(Collectors.<String> averagingDouble(s -> s.length())))
+    System.out.println("averagingInt-empty: " + names.stream().filter(s -> s.isEmpty()).collect(Collectors.<String> averagingInt(s -> s.length())))
 
     // ----------------------------------------------------------- groupingBy
-    Map<Integer, List<String>> byLength = names.stream().collect(Collectors.<String, Integer>groupingBy(s -> Integer.valueOf(s.length())))
+    Map<Integer, List<String>> byLength = names.stream().collect(Collectors.<String, Integer> groupingBy(s -> Integer.valueOf(s.length())))
     List<Integer> byLengthKeys = sortedKeys(byLength.keySet())
     System.out.println("groupingBy:")
     for (Integer k : byLengthKeys) {
       System.out.println("  " + k + " -> " + byLength.get(k))
     }
 
-    Map<Integer, Long> counted = names.stream().collect(Collectors.<String, Integer, LongAccumulator, Long>groupingBy(s -> Integer.valueOf(s.length()), Collectors.<String>counting()))
+    Map<Integer, Long> counted = names.stream().collect(Collectors.<String, Integer, LongAccumulator, Long> groupingBy(s -> Integer.valueOf(s.length()), Collectors.<String> counting()))
     List<Integer> countedKeys = sortedKeys(counted.keySet())
     System.out.println("groupingBy-counting:")
     for (Integer k : countedKeys) {
@@ -224,7 +223,7 @@ class T114 {
     // groupingBy with a map factory and a second groupingBy inside it: a
     // TreeMap of TreeMaps. The type arguments are spelled out because none of
     // them can be read off the arguments.
-    Map<Integer, Map<Integer, List<String>>> inTreeMap = names.stream().collect(Collectors.<String, Integer, Map<Integer, List<String>>, Map<Integer, List<String>>, TreeMap<Integer, Map<Integer, List<String>>>>groupingBy(s -> Integer.valueOf(s.length()), () -> new TreeMap<Integer, Map<Integer, List<String>>>(), Collectors.<String, Integer, List<String>, List<String>, TreeMap<Integer, List<String>>>groupingBy(s -> Integer.valueOf(s.charAt(0)), () -> new TreeMap<Integer, List<String>>(), Collectors.<String>toList())))
+    Map<Integer, Map<Integer, List<String>>> inTreeMap = names.stream().collect(Collectors.<String, Integer, Map<Integer, List<String>>, Map<Integer, List<String>>, TreeMap<Integer, Map<Integer, List<String>>>> groupingBy(s -> Integer.valueOf(s.length()), () -> new TreeMap<Integer, Map<Integer, List<String>>>(), Collectors.<String, Integer, List<String>, List<String>, TreeMap<Integer, List<String>>> groupingBy(s -> Integer.valueOf(s.charAt(0)), () -> new TreeMap<Integer, List<String>>(), Collectors.<String> toList())))
     System.out.println("groupingBy-treemap:")
     for (Integer k : inTreeMap.keySet()) {
       System.out.println("  " + k)
@@ -235,18 +234,18 @@ class T114 {
     }
 
     // --------------------------------------------------------- partitioningBy
-    Map<Boolean, List<String>> parts = names.stream().collect(Collectors.<String>partitioningBy(s -> s.startsWith("a")))
+    Map<Boolean, List<String>> parts = names.stream().collect(Collectors.<String> partitioningBy(s -> s.startsWith("a")))
     System.out.println("partitioningBy: false=" + parts.get(Boolean.FALSE) + " true=" + parts.get(Boolean.TRUE))
-    Map<Boolean, Long> partCount = names.stream().collect(Collectors.<String, LongAccumulator, Long>partitioningBy(s -> s.length() == 3, Collectors.<String>counting()))
+    Map<Boolean, Long> partCount = names.stream().collect(Collectors.<String, LongAccumulator, Long> partitioningBy(s -> s.length() == 3, Collectors.<String> counting()))
     System.out.println("partitioningBy-count: false=" + partCount.get(Boolean.FALSE) + " true=" + partCount.get(Boolean.TRUE))
     // Both keys are present even when one side is empty.
-    Map<Boolean, List<String>> allTrue = names.stream().collect(Collectors.<String>partitioningBy(s -> s.length() >= 3))
+    Map<Boolean, List<String>> allTrue = names.stream().collect(Collectors.<String> partitioningBy(s -> s.length() >= 3))
     System.out.println("partitioningBy-all: false=" + allTrue.get(Boolean.FALSE) + " true.size=" + allTrue.get(Boolean.TRUE).size())
 
     // ---------------------------------------------------------------- mapping
-    List<Integer> mapped = names.stream().collect(Collectors.<String, Integer, List<Integer>, List<Integer>>mapping(s -> Integer.valueOf(s.length()), Collectors.<Integer>toList()))
+    List<Integer> mapped = names.stream().collect(Collectors.<String, Integer, List<Integer>, List<Integer>> mapping(s -> Integer.valueOf(s.length()), Collectors.<Integer> toList()))
     System.out.println("mapping: " + mapped)
-    Map<Integer, List<Integer>> mappedGroups = names.stream().collect(Collectors.<String, Integer, List<Integer>, List<Integer>>groupingBy(s -> Integer.valueOf(s.length()), Collectors.<String, Integer, List<Integer>, List<Integer>>mapping(s -> Integer.valueOf(s.charAt(0)), Collectors.<Integer>toList())))
+    Map<Integer, List<Integer>> mappedGroups = names.stream().collect(Collectors.<String, Integer, List<Integer>, List<Integer>> groupingBy(s -> Integer.valueOf(s.length()), Collectors.<String, Integer, List<Integer>, List<Integer>> mapping(s -> Integer.valueOf(s.charAt(0)), Collectors.<Integer> toList())))
     List<Integer> mappedGroupKeys = sortedKeys(mappedGroups.keySet())
     System.out.println("mapping-groups:")
     for (Integer k : mappedGroupKeys) {
@@ -254,32 +253,32 @@ class T114 {
     }
 
     // --------------------------------------------------------------- reducing
-    System.out.println("reducing-id: " + names.stream().collect(Collectors.<String>reducing("", (a, b) -> a + b)))
-    System.out.println("reducing-op: " + nums.stream().collect(Collectors.<Integer>reducing((a, b) -> a + b)))
-    System.out.println("reducing-empty: " + names.stream().filter(s -> s.isEmpty()).collect(Collectors.<String>reducing((a, b) -> a + b)))
-    System.out.println("reducing-3: " + names.stream().collect(Collectors.<String, Integer>reducing(Integer.valueOf(0), s -> Integer.valueOf(s.length()), (a, b) -> a + b)))
+    System.out.println("reducing-id: " + names.stream().collect(Collectors.<String> reducing("", (a, b) -> a + b)))
+    System.out.println("reducing-op: " + nums.stream().collect(Collectors.<Integer> reducing((a, b) -> a + b)))
+    System.out.println("reducing-empty: " + names.stream().filter(s -> s.isEmpty()).collect(Collectors.<String> reducing((a, b) -> a + b)))
+    System.out.println("reducing-3: " + names.stream().collect(Collectors.<String, Integer> reducing(Integer.valueOf(0), s -> Integer.valueOf(s.length()), (a, b) -> a + b)))
 
     // ---------------------------------------------------------------- minBy/maxBy
-    System.out.println("minBy: " + names.stream().collect(Collectors.<String>minBy(nat)))
-    System.out.println("maxBy: " + names.stream().collect(Collectors.<String>maxBy(byLen)))
+    System.out.println("minBy: " + names.stream().collect(Collectors.<String> minBy(nat)))
+    System.out.println("maxBy: " + names.stream().collect(Collectors.<String> maxBy(byLen)))
 
     // ----------------------------------------------------------------- builder
     Stream.Builder<String> builder = Stream.builder()
     builder.add("a")
     builder.add("b")
     builder.add("c")
-    System.out.println("builder: " + builder.build().collect(Collectors.<String>toList()))
+    System.out.println("builder: " + builder.build().collect(Collectors.<String> toList()))
 
     // ------------------------------------------------------------------ concat
-    System.out.println("concat: " + Stream.concat(names.stream().limit(2), names.stream().skip(4)).collect(Collectors.<String>toList()))
-    System.out.println("concat-empty: " + Stream.concat(Stream.<String>empty(), Stream.<String>empty()).collect(Collectors.<String>toList()))
+    System.out.println("concat: " + Stream.concat(names.stream().limit(2), names.stream().skip(4)).collect(Collectors.<String> toList()))
+    System.out.println("concat-empty: " + Stream.concat(Stream.<String> empty(), Stream.<String> empty()).collect(Collectors.<String> toList()))
 
     // ------------------------------------------------------------ of and empty
-    System.out.println("of-one: " + Stream.of("solo").collect(Collectors.<String>toList()))
-    System.out.println("of-many: " + Stream.of("a", "b", "c").collect(Collectors.<String>toList()))
-    System.out.println("empty: " + Stream.<String>empty().collect(Collectors.<String>toList()))
-    System.out.println("empty-count: " + Stream.<String>empty().count())
-    System.out.println("ofNullable: " + Stream.ofNullable(null).count() + " " + Stream.ofNullable("yes").collect(Collectors.<String>toList()))
+    System.out.println("of-one: " + Stream.of("solo").collect(Collectors.<String> toList()))
+    System.out.println("of-many: " + Stream.of("a", "b", "c").collect(Collectors.<String> toList()))
+    System.out.println("empty: " + Stream.<String> empty().collect(Collectors.<String> toList()))
+    System.out.println("empty-count: " + Stream.<String> empty().count())
+    System.out.println("ofNullable: " + Stream.ofNullable(null).count() + " " + Stream.ofNullable("yes").collect(Collectors.<String> toList()))
 
     // ----------------------------------------------------------- IntStream
     System.out.println("range: " + Arrays.toString(IntStream.range(1, 6).toArray()))
@@ -306,10 +305,10 @@ class T114 {
     System.out.println("range-dropWhile: " + Arrays.toString(IntStream.rangeClosed(1, 8).dropWhile(n -> n < 6).toArray()))
     System.out.println("range-skip: " + Arrays.toString(IntStream.rangeClosed(1, 8).skip(5).toArray()))
     System.out.println("range-flatMap: " + Arrays.toString(IntStream.rangeClosed(1, 3).flatMap(n -> IntStream.rangeClosed(1, n)).toArray()))
-    System.out.println("range-boxed: " + IntStream.rangeClosed(1, 4).boxed().collect(Collectors.<Integer>toList()))
-    System.out.println("range-asLong: " + LongStream.of(IntStream.rangeClosed(1, 3).asLongStream().toArray()).boxed().collect(Collectors.<Long>toList()))
-    System.out.println("range-asDouble: " + DoubleStream.of(IntStream.rangeClosed(1, 3).asDoubleStream().toArray()).boxed().collect(Collectors.<Double>toList()))
-    System.out.println("range-mapToObj: " + IntStream.rangeClosed(1, 4).<String>mapToObj(n -> "n" + n).collect(Collectors.<String>toList()))
+    System.out.println("range-boxed: " + IntStream.rangeClosed(1, 4).boxed().collect(Collectors.<Integer> toList()))
+    System.out.println("range-asLong: " + LongStream.of(IntStream.rangeClosed(1, 3).asLongStream().toArray()).boxed().collect(Collectors.<Long> toList()))
+    System.out.println("range-asDouble: " + DoubleStream.of(IntStream.rangeClosed(1, 3).asDoubleStream().toArray()).boxed().collect(Collectors.<Double> toList()))
+    System.out.println("range-mapToObj: " + IntStream.rangeClosed(1, 4).<String> mapToObj(n -> "n" + n).collect(Collectors.<String> toList()))
     System.out.println("range-concat: " + Arrays.toString(IntStream.concat(IntStream.rangeClosed(1, 2), IntStream.rangeClosed(8, 9)).toArray()))
     System.out.println("range-generate: " + Arrays.toString(IntStream.generate(() -> 7).limit(3).toArray()))
     System.out.println("range-anyMatch: " + IntStream.rangeClosed(1, 5).anyMatch(n -> n > 3))
@@ -327,14 +326,14 @@ class T114 {
     System.out.println("long-stats: " + LongStream.rangeClosed(1, 6).summaryStatistics())
     System.out.println("long-avg: " + LongStream.of(1, 2, 4).average())
     System.out.println("long-max: " + LongStream.of(1, 2, 4).max())
-    System.out.println("long-boxed: " + LongStream.rangeClosed(1, 3).boxed().collect(Collectors.<Long>toList()))
+    System.out.println("long-boxed: " + LongStream.rangeClosed(1, 3).boxed().collect(Collectors.<Long> toList()))
 
     // --------------------------------------------------------- DoubleStream
     System.out.println("double-sum: " + DoubleStream.of(0.5, 0.25, 0.125).sum())
     System.out.println("double-stats: " + DoubleStream.of(1.5, 2.5, 3.5).summaryStatistics())
     System.out.println("double-avg: " + DoubleStream.of(1.0, 2.0, 4.0).average())
     System.out.println("double-min: " + DoubleStream.of(1.0, -2.0, 4.0).min())
-    System.out.println("double-boxed: " + DoubleStream.of(1.5, 2.5).boxed().collect(Collectors.<Double>toList()))
+    System.out.println("double-boxed: " + DoubleStream.of(1.5, 2.5).boxed().collect(Collectors.<Double> toList()))
 
     // ------------------------------------------- Spliterator and StreamSupport
     Spliterator<String> sized = Spliterators.spliterator(names.iterator(), 6, Spliterator.ORDERED | Spliterator.SIZED)
@@ -355,18 +354,18 @@ class T114 {
     System.out.println("Spliterators.iterator: " + fromSpliterator.next() + " " + fromSpliterator.next() + " " + fromSpliterator.hasNext())
 
     Stream<String> viaSupport = StreamSupport.stream(names.stream().limit(2).spliterator(), false)
-    System.out.println("StreamSupport: " + viaSupport.collect(Collectors.<String>toList()))
+    System.out.println("StreamSupport: " + viaSupport.collect(Collectors.<String> toList()))
     System.out.println("isParallel: " + names.stream().isParallel())
 
     // Streams is this dialect's own door to a collection -- `list.stream()` is
-    // the same call -- and the only place parallelStream() is spelled. Both
-    // lines are the Java twin's `names.stream()`.
-    System.out.println("Streams.of: " + Streams.of(names).limit(2).collect(Collectors.<String>toList()))
-    System.out.println("Streams.parallelStream: " + (Streams.parallelStream(names).isParallel() == false) + " " + Streams.parallelStream(names).count())
+    // the same call -- and the only place parallelStream() is spelled. The
+    // Java twin writes `names.parallelStream()`.
+    System.out.println("Streams.of: " + Streams.of(names).limit(2).collect(Collectors.<String> toList()))
+    System.out.println("Streams.parallelStream: " + Streams.parallelStream(names).isParallel() + " " + Streams.parallelStream(names).count())
 
     // ----------------------------------------------------------- onClose/close
     List<String> closed = new ArrayList<String>()
-    try (Stream<String> held = names.stream().limit(1).onClose(() -> closed.add("first")).onClose(() -> closed.add("second"))) {
+    try(Stream<String> held = names.stream().limit(1).onClose(() -> closed.add("first")).onClose(() -> closed.add("second"))) {
       System.out.println("closed-in-try: " + closed)
     }
     System.out.println("closed-after: " + closed)

@@ -1,0 +1,20 @@
+asyncWrite=10
+asyncRead=10
+asyncData=0123456789
+handlerWriteReady=true watt:3
+handlerReadReady=true ratt:10 data=012ABC6789
+negPos=IllegalArgumentException
+roWrite=NonWritableChannelException
+woRead=NonReadableChannelException
+fileOpen=false
+closedFuture=ClosedChannelException
+closedHandlerReady=true catt:failed:ClosedChannelException
+connectReady=true katt:connected
+againConnect=AlreadyConnectedException
+sockWrite=4
+serverRead=ping
+sockReadReady=true satt:4 data=pong
+notYetRead=NotYetConnectedException
+sockOpen=false
+poolDone=true
+deleted=true

@@ -1,0 +1,128 @@
+import teyru.*
+
+/* HTTP/3 framing and QPACK over an in-process loopback transport.
+ *
+ * There is no .java.ref twin: OpenJDK 21 ships no HTTP/3 client or
+ * server to run one against. The .expected file is therefore derived
+ * by hand from RFC 9114 (framing, SETTINGS ids in section 7.2.4.1),
+ * RFC 9204 (QPACK: section 5 settings 0x01/0x07, section 4.5 field
+ * line representations) and RFC 7541 Appendix B (the Huffman bytes for
+ * "www.example.com" in the direct decoder check below are that RFC's
+ * own example encoding).
+ *
+ * Transport caveat: this machine has libngtcp2/libnghttp3 shared
+ * libraries but no headers and no C binding in this build, so the
+ * client and server here run over Http3LoopbackFactory stream pairs.
+ * That proves frame and QPACK correctness; it does not prove QUIC
+ * wire interoperability, and no QUIC crypto is faked to claim otherwise. */
+class EchoHandler implements Http3RequestHandler {
+  String seenMethod = ""
+  String seenPath = ""
+  String seenBody = ""
+  String seenCustom = ""
+  String seenContentType = ""
+
+  public Http3Response handle(Http3Request req) {
+    seenMethod = req.method
+    seenPath = req.path
+    seenBody = new String(req.body)
+    seenCustom = req.header("x-custom")
+    seenContentType = req.header("content-type")
+    Http3Response resp = new Http3Response()
+    resp.status = 200
+    resp.fields.add(new String[] { "content-type", "text/plain" })
+    resp.fields.add(new String[] { "x-echo-path", req.path })
+    resp.body = ("echo:" + seenBody).getBytes()
+    resp.trailers.add(new String[] { "x-trailer", "yes" })
+    return resp
+  }
+}
+
+class T361 {
+  static ArrayList<String[]> hdrs(String name, String value) {
+    ArrayList<String[]> h = new ArrayList<String[]>()
+    h.add(new String[] { name, value })
+    return h
+  }
+
+  public static void main(String[] args) {
+    // Direct QPACK checks, independent of the loopback below.
+    // A Huffman-coded literal value: block prefix (0,0), one literal
+    // field line with a literal name ("x-token"), value the RFC 7541
+    // Huffman encoding of "www.example.com".
+    Http3QpackDecoder dec = new Http3QpackDecoder()
+    byte[] huffBlock = new byte[] {
+      0x00, 0x00, 0x27, 0x00, 0x78, 0x2d, 0x74, 0x6f, 0x6b, 0x65, 0x6e,
+      (byte) 0x8c, (byte) 0xf1, (byte) 0xe3, (byte) 0xc2, (byte) 0xe5, (byte) 0xf2,
+      (byte) 0x3a, (byte) 0x6b, (byte) 0xa0, (byte) 0xab, (byte) 0x90, (byte) 0xf4, (byte) 0xff
+    }
+    long[] info = new long[2]
+    ArrayList<String[]> f1 = dec.decode(huffBlock, info)
+    System.out.println("huffman: " + f1.get(0)[0] + "=" + f1.get(0)[1])
+
+    // A dynamic table update from the encoder stream, then a header
+    // block that references the inserted entry by dynamic index:
+    // Set Capacity 4096, Insert Literal "x-dyn" "v1", then prefix
+    // (Required Insert Count 1 encoded as 2, Delta Base 0) and an
+    // indexed dynamic field line at relative index 0.
+    Http3QpackDecoder dec2 = new Http3QpackDecoder()
+    dec2.setCapacityLimit(4096)
+    byte[] encStream = new byte[] {
+      0x3f, (byte) 0x9f, 0x1f, 0x45, 0x78, 0x2d, 0x64, 0x79, 0x6e, 0x02, 0x76, 0x31
+    }
+    dec2.applyEncoderStream(encStream)
+    byte[] dynBlock = new byte[] { 0x02, 0x00, (byte) 0x80 }
+    ArrayList<String[]> f2 = dec2.decode(dynBlock, info)
+    System.out.println("dynamic: " + f2.get(0)[0] + "=" + f2.get(0)[1] + " reqInsert=" + info[0])
+
+    // In-process client and server over loopback stream pairs.
+    Http3StreamFactory[] pair = Http3LoopbackFactory.pair()
+    EchoHandler handler = new EchoHandler()
+    Http3Client client = new Http3Client(pair[0])
+    Http3Server server = new Http3Server(pair[1], handler)
+
+    long r1 = client.sendRequest("POST", "https", "example.test", "/submit",
+      hdrs("x-custom", "first-value"), "hello-http3".getBytes())
+    System.out.println("settings-client-sees: qpackCap=" + client.peerSetting(0x01)
+      + " blocked=" + client.peerSetting(0x07) + " maxField=" + client.peerSetting(0x06))
+    server.serveOnce()
+    System.out.println("server-seen: " + handler.seenMethod + " " + handler.seenPath
+      + " body=[" + handler.seenBody + "] x-custom=[" + handler.seenCustom + "]")
+    Http3Response resp1 = client.readResponse(r1)
+    System.out.println("response1: status=" + resp1.status + " x-echo-path=" + resp1.header("x-echo-path")
+      + " body=[" + new String(resp1.body) + "] trailers=" + resp1.trailers.size()
+      + " " + resp1.trailers.get(0)[0])
+
+    // The same custom header again: by now it lives in both dynamic
+    // tables, so this request references it instead of resending it.
+    long r2 = client.sendRequest("GET", "https", "example.test", "/second",
+      hdrs("x-custom", "first-value"), new byte[0])
+    server.serveOnce()
+    Http3Response resp2 = client.readResponse(r2)
+    System.out.println("response2: status=" + resp2.status + " seen-path=" + handler.seenPath
+      + " x-custom=[" + handler.seenCustom + "]")
+
+    // A cancelled request is tolerated: the server counts the reset,
+    // skips the handler, and the next request still works.
+    long r3 = client.sendRequest("GET", "https", "example.test", "/cancel-me",
+      hdrs("x-custom", "gone"), new byte[0])
+    client.cancel(r3)
+    server.serveOnce()
+    System.out.println("after-cancel: cancelled=" + server.requestsCancelled
+      + " served=" + server.requestsServed + " seen-path=" + handler.seenPath)
+
+    long r4 = client.sendRequest("GET", "https", "example.test", "/after-cancel",
+      hdrs("x-custom", "still-here"), new byte[0])
+    server.serveOnce()
+    Http3Response resp4 = client.readResponse(r4)
+    System.out.println("response4: status=" + resp4.status + " seen-path=" + handler.seenPath
+      + " x-custom=[" + handler.seenCustom + "]")
+    System.out.println("settings-server-sees: qpackCap=" + server.peerSetting(0x01)
+      + " blocked=" + server.peerSetting(0x07) + " maxField=" + server.peerSetting(0x06))
+
+    server.goaway(0)
+    client.pump()
+    System.out.println("goaway: client-sees=" + client.goawayStreamId())
+    System.out.println("done")
+  }
+}

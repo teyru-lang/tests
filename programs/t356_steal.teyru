@@ -1,0 +1,124 @@
+/* Work stealing shape on four workers: a root that forks many children
+   before any join (so idle workers steal the heads of its deque), uneven
+   subtree sizes, a skewed tiny-then-deep pair, and a failure thrown by a
+   child forked among its siblings. Only values are printed, all from
+   main after the joins return: which worker ran a stolen task is
+   scheduling, and no output here depends on it. The .expected file was
+   produced by running t356_steal.java.ref on OpenJDK 21. */
+class StealTest {
+  static class TreeTask extends RecursiveTask<Integer> {
+    int level
+    int seed
+
+    TreeTask(int level, int seed) {
+      this.level = level
+      this.seed = seed
+    }
+
+    public Integer compute() {
+      if (this.level <= 0) {
+        int s = 0
+        int i = 0
+        while (i <= this.seed) {
+          s = s + i + 1
+          i = i + 1
+        }
+        return s
+      }
+      TreeTask left = new TreeTask(this.level - 1, this.seed * 2 + 1)
+      TreeTask right = new TreeTask(this.level - 1, this.seed * 2 + 2)
+      left.fork()
+      right.fork()
+      return left.join() + right.join()
+    }
+  }
+
+  static class WideTask extends RecursiveTask<Integer> {
+    public Integer compute() {
+      // The steal shape: every child is forked before any join, so the
+      // children sit in the running worker's deque while the other
+      // workers are idle, and the heads get stolen. Depths and seeds
+      // differ per child, so the stolen subtrees are uneven.
+      TreeTask c0 = new TreeTask(6, 1)
+      TreeTask c1 = new TreeTask(2, 5)
+      TreeTask c2 = new TreeTask(0, 9)
+      TreeTask c3 = new TreeTask(4, 2)
+      TreeTask c4 = new TreeTask(7, 3)
+      TreeTask c5 = new TreeTask(1, 7)
+      TreeTask c6 = new TreeTask(3, 4)
+      TreeTask c7 = new TreeTask(5, 6)
+      c0.fork()
+      c1.fork()
+      c2.fork()
+      c3.fork()
+      c4.fork()
+      c5.fork()
+      c6.fork()
+      c7.fork()
+      return c0.join() + c1.join() + c2.join() + c3.join() + c4.join() + c5.join() + c6.join() + c7.join()
+    }
+  }
+
+  static class SkewTask extends RecursiveTask<Integer> {
+    public Integer compute() {
+      // A leaf forked first sits at the head of the deque, ahead of the
+      // deep tree forked after it: the two ends get taken by different
+      // workers and the value must still come back exact.
+      TreeTask tiny = new TreeTask(0, 3)
+      TreeTask big = new TreeTask(7, 5)
+      tiny.fork()
+      big.fork()
+      return tiny.join() + big.join()
+    }
+  }
+
+  static class BoomTask extends RecursiveTask<Integer> {
+    public Integer compute() {
+      throw new IllegalStateException("boom")
+    }
+  }
+
+  static class FailFanTask extends RecursiveTask<Integer> {
+    public Integer compute() {
+      // The failing child is forked among its siblings, before any join,
+      // so it can be the one an idle worker steals. The siblings forked
+      // after it are never joined here; the pool still runs them out.
+      TreeTask a = new TreeTask(3, 4)
+      TreeTask b = new TreeTask(2, 6)
+      BoomTask boom = new BoomTask()
+      TreeTask c = new TreeTask(4, 1)
+      TreeTask d = new TreeTask(3, 8)
+      TreeTask e = new TreeTask(2, 2)
+      a.fork()
+      b.fork()
+      boom.fork()
+      c.fork()
+      d.fork()
+      e.fork()
+      return a.join() + b.join() + boom.join() + c.join() + d.join() + e.join()
+    }
+  }
+
+  public static void main(String[] a) {
+    ForkJoinPool pool = new ForkJoinPool(4)
+    System.out.println("par4=" + pool.getParallelism())
+    WideTask wide = new WideTask()
+    int wideTotal = pool.invoke(wide)
+    System.out.println("wide=" + wideTotal + " done=" + wide.isDone())
+    System.out.println("skew=" + pool.invoke(new SkewTask()))
+    pool.shutdown()
+    System.out.println("term=" + pool.awaitTermination(5000) + "," + pool.isTerminated())
+
+    ForkJoinPool pool2 = new ForkJoinPool(4)
+    try {
+      pool2.invoke(new FailFanTask())
+      System.out.println("failFan=no-throw")
+    } catch (IllegalStateException e) {
+      /* Type only, as in t350: a failure that crossed a worker boundary
+         may be re-reported with a rewritten message. */
+      System.out.println("failFan=IllegalStateException")
+    }
+    pool2.shutdown()
+    System.out.println("termFail=" + pool2.awaitTermination(5000) + "," + pool2.isTerminated())
+  }
+}

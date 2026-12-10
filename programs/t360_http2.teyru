@@ -1,0 +1,132 @@
+import teyru.*
+
+// HTTP/2 in one program: a Teyru h2 server on its own thread, a Teyru h2
+// client on the main one, over a real socket.
+//
+// There is no .java.ref twin for this program and none is claimed: the JDK's
+// HttpClient speaks HTTP/2 but not this API (a sequential client over
+// HttpClientRequest/HttpClientResponse, with an h2c prior-knowledge server
+// behind a handler callback), so no JDK program says what these lines should
+// be. The expectations are derived from the wire rules instead — RFC 7540
+// (preface, frames, CONTINUATION, PING, GOAWAY) and RFC 7541 (HPACK, whose
+// decoder here is held to the indexed/incremental/dynamic-table forms a real
+// peer sends, even though this encoder never emits them).
+//
+// CONTINUATION is forced rather than hoped for: both ends fragment header
+// blocks at 24 bytes, so the X-Big exchange below crosses several
+// CONTINUATION frames in each direction, and the answer is only correct if
+// the blocks were reassembled whole. The port is bound (0) rather than
+// chosen, and never printed, so two runs read the same.
+class Echo implements Http2Handler {
+  public Http2Response handle(Http2Request r) {
+    Http2Response res = new Http2Response()
+    res.header("X-Echo", r.header("x-client"))
+    // The big request header comes back as a response header, which is what
+    // fragments the answer's header block on the way back.
+    res.header("X-Pad", r.header("x-big"))
+    res.body = r.method + " " + r.path + " seen=" + r.header("x-client") + " big=" + r.header("x-big").length() +
+    " body=[" + r.body + "]"
+    return res
+  }
+}
+
+class H2Task implements Runnable {
+  private Http2Server server
+
+  public H2Task(Http2Server server) {
+    this.server = server
+  }
+
+  public void run() {
+    server.serve()
+  }
+}
+
+class Main {
+  public static void main(String[] args) throws Exception {
+    // The decoder half a real peer exercises: one literal field with
+    // incremental indexing whose value is Huffman-coded (the RFC 7541
+    // appendix C bytes for "www.example.com"), then an indexed field naming
+    // the dynamic-table entry the first field just inserted. This encoder
+    // emits neither form, so without this block they would go untested.
+    Hpack hpack = new Hpack()
+    byte[] block = new byte[21]
+    block[0] = 0x40
+    block[1] = 5
+    block[2] = 120
+    block[3] = 45
+    block[4] = 102
+    block[5] = 111
+    block[6] = 111
+    block[7] = (byte) 140
+    int[] huff = new int[12]
+    huff[0] = 241
+    huff[1] = 227
+    huff[2] = 194
+    huff[3] = 229
+    huff[4] = 242
+    huff[5] = 58
+    huff[6] = 107
+    huff[7] = 160
+    huff[8] = 171
+    huff[9] = 144
+    huff[10] = 244
+    huff[11] = 255
+    for (int i = 0 : i < 12 : i++) {
+      block[8 + i] = (byte) huff[i]
+    }
+    block[20] = (byte) 190
+    List<String> pairs = hpack.decode(block)
+    System.out.println("hpack -> " + pairs.get(0) + "=" + pairs.get(1) + " ; " + pairs.get(2) + "=" + pairs.get(3))
+
+    Http2Server server = new Http2Server(0, new Echo()).headerFragmentSize(24)
+    int port = server.getPort()
+    String base = "http://127.0.0.1:" + port
+
+    Thread serving = new Thread(new H2Task(server), "h2-server")
+    serving.start()
+
+    Http2Client client = Http2Client.newHttp2Client().connectTimeout(5000).headerFragmentSize(24)
+
+    HttpClientResponse hello = client.send(HttpClientRequest.of("GET", base + "/hello").header("X-Client", "t360"))
+    System.out.println("GET /hello -> " + hello.statusCode() + " [" + hello.body() + "] X-Echo=" +
+      hello.header("x-echo"))
+
+    // a POST body round trip on the same connection
+    HttpClientResponse post = client.send(HttpClientRequest.of("POST", base + "/echo").header("X-Client", "t360").body("payload-123"))
+    System.out.println("POST /echo -> " + post.statusCode() + " [" + post.body() + "]")
+
+    // a header too long for one fragment, both ways: the server can only
+    // report big=120 if the request block reassembled, and X-Pad=120 only if
+    // the response block did
+    String big = ""
+    for (int i = 0 : i < 120 : i++) {
+      big = big + "b"
+    }
+    HttpClientResponse wide = client.send(HttpClientRequest.of("GET", base + "/big").header("X-Client", "t360").header("X-Big", big))
+    System.out.println("GET /big -> " + wide.statusCode() + " [" + wide.body() + "] X-Pad=" +
+      wide.header("x-pad").length())
+
+    client.ping()
+    System.out.println("ping ack ok")
+
+    // and a second request on the connection the first three used
+    HttpClientResponse again = client.send(HttpClientRequest.of("GET", base + "/hello").header("X-Client", "t360"))
+    System.out.println("GET /hello again -> " + again.statusCode() + " [" + again.body() + "]")
+
+    // GOAWAY on the way out: the client's close sends one, the server reads
+    // it as that connection's end and stays up for the next one
+    client.close()
+    System.out.println("goaway close ok")
+
+    Http2Client fresh = Http2Client.newHttp2Client().connectTimeout(5000)
+    HttpClientResponse after = fresh.send(HttpClientRequest.of("GET", base + "/hello").header("X-Client", "t360"))
+    System.out.println("GET /hello fresh -> " + after.statusCode() + " [" + after.body() + "]")
+    fresh.close()
+
+    server.close()
+    serving.join()
+    System.out.println("server thread alive after join=" + serving.isAlive())
+    System.out.println("done")
+  }
+}
