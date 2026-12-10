@@ -1,0 +1,180 @@
+/* ForkJoinPool: recursive sum, nested fork depth on a two-worker pool
+   (the deadlock shape: every worker forks before it joins, so only
+   helping joins make progress), a one-worker pool, a RecursiveAction,
+   failures through join/get/invoke, and complete()/cancel(). */
+class ForkJoinTest {
+  static class SumTask extends RecursiveTask<Integer> {
+    int lo
+    int hi
+
+    SumTask(int lo, int hi) {
+      this.lo = lo
+      this.hi = hi
+    }
+
+    public Integer compute() {
+      if (this.hi - this.lo <= 10) {
+        int s = 0
+        int i = this.lo
+        while (i <= this.hi) {
+          s = s + i
+          i = i + 1
+        }
+        return s
+      }
+      int mid = (this.lo + this.hi) / 2
+      SumTask left = new SumTask(this.lo, mid)
+      left.fork()
+      int right = new SumTask(mid + 1, this.hi).compute()
+      return left.join() + right
+    }
+  }
+
+  static class DeepTask extends RecursiveTask<Integer> {
+    int depth
+
+    DeepTask(int depth) {
+      this.depth = depth
+    }
+
+    public Integer compute() {
+      if (this.depth == 0) {
+        return 1
+      }
+      DeepTask a = new DeepTask(this.depth - 1)
+      DeepTask b = new DeepTask(this.depth - 1)
+      a.fork()
+      b.fork()
+      return 1 + a.join() + b.join()
+    }
+  }
+
+  static class ActionTask extends RecursiveAction {
+    int lo
+    int hi
+    int result
+
+    ActionTask(int lo, int hi) {
+      this.lo = lo
+      this.hi = hi
+    }
+
+    public void compute() {
+      if (this.hi - this.lo <= 10) {
+        int s = 0
+        int i = this.lo
+        while (i <= this.hi) {
+          s = s + i
+          i = i + 1
+        }
+        this.result = s
+        return
+      }
+      int mid = (this.lo + this.hi) / 2
+      ActionTask left = new ActionTask(this.lo, mid)
+      left.fork()
+      ActionTask right = new ActionTask(mid + 1, this.hi)
+      right.compute()
+      left.join()
+      this.result = left.result + right.result
+    }
+  }
+
+  static class FailingTask extends RecursiveTask<Integer> {
+    public Integer compute() {
+      throw new IllegalStateException("boom")
+    }
+  }
+
+  static class ParentTask extends RecursiveTask<Integer> {
+    public Integer compute() {
+      FailingTask child = new FailingTask()
+      child.fork()
+      return child.join()
+    }
+  }
+
+  static class ManualTask extends RecursiveTask<Integer> {
+    public Integer compute() {
+      return -1
+    }
+
+    void finish(int v) {
+      this.complete(v)
+    }
+
+    void failIt() {
+      this.completeExceptionally(new IllegalArgumentException("bad"))
+    }
+  }
+
+  public static void main(String[] a) {
+    ForkJoinPool pool2 = new ForkJoinPool(2)
+    System.out.println("par2=" + pool2.getParallelism())
+    SumTask sum = new SumTask(1, 1000)
+    int total = pool2.invoke(sum)
+    System.out.println("sum=" + total + " done=" + sum.isDone())
+
+    System.out.println("invokeMain=" + new SumTask(1, 100).invoke())
+    System.out.println("commonParPos=" + (ForkJoinPool.commonPool().getParallelism() > 0))
+
+    int deep = pool2.invoke(new DeepTask(5))
+    System.out.println("deep2=" + deep)
+
+    ForkJoinPool pool1 = new ForkJoinPool(1)
+    int deep1 = pool1.invoke(new DeepTask(4))
+    System.out.println("deep1=" + deep1)
+    pool1.shutdown()
+    System.out.println("term1=" + pool1.awaitTermination(5000))
+
+    ActionTask action = new ActionTask(1, 100)
+    pool2.invoke(action)
+    System.out.println("action=" + action.result)
+
+    try {
+      FailingTask failing = new FailingTask()
+      failing.fork()
+      failing.join()
+    } catch (IllegalStateException e) {
+      System.out.println("failJoin=" + e.getMessage())
+    }
+    try {
+      ParentTask parent = new ParentTask()
+      parent.fork()
+      parent.join()
+    } catch (IllegalStateException e) {
+      /* The type is the assertion here: the JDK's re-reporting of a
+         failure that crossed a worker boundary rewrites the message, so
+         printing it would pin this test to that rewrite. */
+      System.out.println("failParent=IllegalStateException")
+    }
+
+    FailingTask viaGet = new FailingTask()
+    viaGet.fork()
+    try {
+      viaGet.get()
+    } catch (ExecutionException e) {
+      System.out.println("failGet=" + e.getCause().getMessage())
+    }
+
+    ManualTask manual = new ManualTask()
+    manual.finish(7)
+    manual.finish(9)
+    System.out.println("manual=" + manual.isDone() + " value=" + manual.join())
+
+    ManualTask manualBad = new ManualTask()
+    manualBad.failIt()
+    try {
+      manualBad.join()
+    } catch (IllegalArgumentException e) {
+      System.out.println("manualFail=" + e.getMessage())
+    }
+
+    FailingTask never = new FailingTask()
+    boolean cancelled = never.cancel(false)
+    System.out.println("cancel=" + cancelled + "," + never.isCancelled() + "," + never.isDone())
+
+    pool2.shutdown()
+    System.out.println("term2=" + pool2.awaitTermination(5000) + "," + pool2.isTerminated())
+  }
+}

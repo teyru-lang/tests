@@ -1,0 +1,103 @@
+/* SQLite through DriverManager.getConnection("jdbc:sqlite:<path>").
+ *
+ * There is no JDK twin for this program: the JDK ships java.sql but no
+ * SQLite driver, so the same code compiled by javac compiles and then fails
+ * at run time with "No suitable driver found". The .expected beside this
+ * file is therefore hand-derived from what the operations below do in
+ * SQLite, not produced by OpenJDK, and the .java.ref records the Java
+ * spelling with that stated. The difference is entered in
+ * tests/jdk-diff-allow.txt.
+ *
+ * The database lives in a mkdtemp directory and is deleted at the end; no
+ * path is printed, so the expectation holds on any machine with
+ * libsqlite3.so.0. */
+class SqliteTest {
+  public static void main(String[] args) {
+    Path dir = Files.createTempDirectory("teyru-t352")
+    Path db = dir.resolve("test.db")
+
+    // A URL no driver claims is refused by name, before any file is touched.
+    try {
+      DriverManager.getConnection("jdbc:postgresql://localhost/db")
+      System.out.println("bad url: accepted")
+    } catch (SQLException e) {
+      System.out.println("bad url: " + e.getMessage())
+    }
+
+    Connection c = DriverManager.getConnection("jdbc:sqlite:" + db.toString())
+    System.out.println("closed: " + c.isClosed())
+    System.out.println("autocommit: " + c.getAutoCommit())
+
+    Statement st = c.createStatement()
+    System.out.println("create: " + st.executeUpdate("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT, score REAL, note TEXT)"))
+
+    PreparedStatement ins = c.prepareStatement("INSERT INTO t (id, name, score, note) VALUES (?, ?, ?, ?)")
+    ins.setLong(1, 1)
+    ins.setString(2, "ada")
+    ins.setDouble(3, 2.5)
+    ins.setNull(4)
+    System.out.println("insert1: " + ins.executeUpdate())
+    ins.setObject(1, Integer.valueOf(2))
+    ins.setObject(2, "grace")
+    ins.setObject(3, Double.valueOf(3.25))
+    ins.setObject(4, "ok")
+    System.out.println("insert2: " + ins.executeUpdate())
+    ins.close()
+
+    // Read back: by index, by label (case-insensitive), every getter kind,
+    // and the NULL in row 1 through wasNull.
+    ResultSet rs = st.executeQuery("SELECT id, name, score, note FROM t ORDER BY id")
+    while (rs.next()) {
+      System.out.println("row: " + rs.getLong(1) + "," + rs.getString("NAME") + "," + rs.getDouble("Score") + "," + rs.getString(4))
+      System.out.println("wasNull: " + rs.wasNull() + " obj: " + rs.getObject(2) + " int: " + rs.getInt(1))
+    }
+    // A getter with no current row is an error, not a silent zero.
+    try {
+      rs.getString(1)
+      System.out.println("past end: accepted")
+    } catch (SQLException e) {
+      System.out.println("past end: " + e.getMessage())
+    }
+    rs.close()
+
+    // execute() answers whether a result set came back.
+    System.out.println("execute select: " + st.execute("SELECT id FROM t"))
+    System.out.println("has rs: " + (st.getResultSet() != null))
+    System.out.println("execute update: " + st.execute("UPDATE t SET score = 9.5 WHERE id = 2"))
+    System.out.println("update count: " + st.getUpdateCount())
+
+    // A transaction that rolls back leaves the row as it was.
+    c.setAutoCommit(false)
+    st.executeUpdate("DELETE FROM t WHERE id = 1")
+    c.rollback()
+    c.setAutoCommit(true)
+    ResultSet count = st.executeQuery("SELECT COUNT(*) FROM t")
+    count.next()
+    System.out.println("after rollback count: " + count.getInt(1))
+    count.close()
+
+    System.out.println("delete: " + st.executeUpdate("DELETE FROM t WHERE id = 1"))
+
+    // The missing-table error carries SQLite's own message.
+    try {
+      st.executeQuery("SELECT * FROM missing_table")
+      System.out.println("missing: accepted")
+    } catch (SQLException e) {
+      System.out.println("missing: " + e.getMessage())
+    }
+    st.close()
+
+    c.close()
+    System.out.println("closed after: " + c.isClosed())
+    try {
+      c.createStatement()
+      System.out.println("closed conn: accepted")
+    } catch (SQLException e) {
+      System.out.println("closed conn: " + e.getMessage())
+    }
+
+    Files.delete(db)
+    Files.delete(dir)
+    System.out.println("cleaned: " +!Files.exists(dir))
+  }
+}

@@ -1,0 +1,21 @@
+bad url: no suitable driver for JDBC URL: jdbc:postgresql://localhost/db
+closed: false
+autocommit: true
+create: 0
+insert1: 1
+insert2: 1
+row: 1,ada,2.5,null
+wasNull: true obj: ada int: 1
+row: 2,grace,3.25,ok
+wasNull: false obj: grace int: 2
+past end: no current row
+execute select: true
+has rs: true
+execute update: false
+update count: 1
+after rollback count: 2
+delete: 1
+missing: no such table: missing_table
+closed after: true
+closed conn: connection is closed
+cleaned: true

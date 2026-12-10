@@ -1,0 +1,19 @@
+count>=3=true
+count>=4=true
+top=innermost
+second=middle
+third=outer
+topclass=StackTraceTest
+secondclass=StackTraceTest
+file=null
+line=-2
+native=true
+elem=StackTraceTest.innermost(Native Method)
+again=true,true
+java.lang.IllegalStateException: wrap
+	at StackTraceTest.main(Native Method)
+Caused by: java.lang.IllegalStateException: boom
+	at StackTraceTest.innermost(Native Method)
+	at StackTraceTest.main(Native Method)
+cause=java.lang.IllegalStateException: boom
+unthrown=0

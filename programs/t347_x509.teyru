@@ -1,0 +1,68 @@
+/* java.security.cert.CertificateFactory ("X.509") parsing one embedded
+   self-signed certificate: DN spellings in both JDK formats, serial,
+   validity as epoch millis (Instant here, java.util.Date in the JDK twin,
+   which is the one documented type deviation), version, the RSA public key
+   through lib/53_rsa, and the dNSName SANs. Malformed and empty input, a
+   null stream and an unknown factory type must each be refused with a
+   CertificateException, printed as "refused" because the JDK's message text
+   is its own. The DER was generated once with openssl (RSA-2048, serial
+   0x1234ABCD, SANs example.test and www.example.test) and embedded base64;
+   t347_x509.java.ref is the same program on OpenJDK 21 and its run is
+   t347_x509.expected. */
+class T347 {
+  static void p(String s) {
+    System.out.println(s)
+  }
+
+  static final String DER_B64 = "MIIDcDCCAligAwIBAgIEEjSrzTANBgkqhkiG9w0BAQsFADA6MRUwEwYDVQQDDAxl" + "eGFtcGxlLnRlc3QxFDASBgNVBAoMC1RleXJ1IFRlc3RzMQswCQYDVQQGEwJVUzAe" + "Fw0yNjEyMTAxMDM2NDlaFw0zNjEyMDcxMDM2NDlaMDoxFTATBgNVBAMMDGV4YW1w" + "bGUudGVzdDEUMBIGA1UECgwLVGV5cnUgVGVzdHMxCzAJBgNVBAYTAlVTMIIBIjAN" + "BgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAw+YOYpbdjXmMD27Nnujdiil2Y2JB" + "v5eRuxrM4gQ0z0Yblrku2NQhwdl6TmCmVNftIyw4USCNEcNTEsBXfLxyrW9aX0lH" + "REvlDh3VsrkiHAGigngmRgU0wj/F8ttkUxC2qu5Ou1+pM4Vj2NfC2TO5lziULxDG" + "aXAq7n3haeaT2Dxn8EQJa+st/akqijbi9DIsjBtslrVAgnUkI4eQy0vdEzUg6nJt" + "NNStmd1rCWaMr7A183YhXs8CJGGaE3N+Ivm7Ng5/15y7GmdbFunBiHvJNjfrO58x" + "ZbMcbDv41Xb6zHPgI5yGfRyHrQ+lInLr1tiCot3rXkXV1rrEoP5ArGKFWwIDAQAB" + "o34wfDAdBgNVHQ4EFgQUw4alvPBYkztgPOb8yneAzG9BTdgwHwYDVR0jBBgwFoAU" + "w4alvPBYkztgPOb8yneAzG9BTdgwDwYDVR0TAQH/BAUwAwEB/zApBgNVHREEIjAg" + "ggxleGFtcGxlLnRlc3SCEHd3dy5leGFtcGxlLnRlc3QwDQYJKoZIhvcNAQELBQAD" + "ggEBAGLnJCMnC9jpyn3cEkEixQX0tpleVB9knbGKB7a+OsFPeV/FHgxqhnZUE906" + "opBz4CSN0z7Hn9a+GLeEjWlK43KrhpMiGFVmNae42p+2EXkVSK60OLTKuLYfYABd" + "zAdzNVb3UC3Jwg4ivKAQdh2muS2pbvqSeGbHchdY7PPcXmLDQmXjwUXKJIO8zThH" + "uwhG9soz4I1eWJqUbOYTUGWiNQdmJ5qeS4XnJO1Q7PtKPNBhxtqOf1YkPSgpfCN+" + "is99C0WQOPNDYSlaMD/vR92GBdx6jsdoULOaMj1XnFTNvQndoZErFmLYf0mcooLi" + "JBr60X0NSPZLEIIqDHa0pd2fQGw="
+
+  public static void main(String[] args) {
+    byte[] der = Base64.decode(DER_B64)
+    CertificateFactory cf = CertificateFactory.getInstance("X.509")
+    p("factory=" + cf.getType())
+    X509Certificate cert = cf.generateCertificate(new ByteArrayInputStream(der))
+    p("type=" + cert.getType())
+    p("encodedLen=" + cert.getEncoded().length)
+    p("subject=" + cert.getSubjectX500Principal().toString())
+    p("subject2253=" + cert.getSubjectX500Principal().getName())
+    p("subject1779=" + cert.getSubjectX500Principal().getName("RFC1779"))
+    p("issuer=" + cert.getIssuerX500Principal().toString())
+    p("serial=" + cert.getSerialNumber().toString())
+    p("serialHex=" + cert.getSerialNumber().toString(16))
+    p("notBeforeMillis=" + cert.getNotBefore().toEpochMilli())
+    p("notAfterMillis=" + cert.getNotAfter().toEpochMilli())
+    p("version=" + cert.getVersion())
+    RsaPublicKey key = cert.getPublicKey()
+    p("keyAlg=" + key.getAlgorithm())
+    p("keyBits=" + key.getModulus().bitLength())
+    p("keyExp=" + key.getPublicExponent().toString())
+    for (Object entryObj : cert.getSubjectAlternativeNames()) {
+      ArrayList entry = (ArrayList) entryObj
+      p("san=" + entry.get(0).toString() + ":" + entry.get(1).toString())
+    }
+    try {
+      cf.generateCertificate(new ByteArrayInputStream(new byte[] { 1, 2, 3 }))
+      p("badDer=accepted")
+    } catch (CertificateException e) {
+      p("badDer=refused")
+    }
+    try {
+      cf.generateCertificate(new ByteArrayInputStream(new byte[0]))
+      p("empty=accepted")
+    } catch (CertificateException e) {
+      p("empty=refused")
+    }
+    try {
+      cf.generateCertificate(null)
+      p("nullStream=accepted")
+    } catch (CertificateException e) {
+      p("nullStream=refused")
+    }
+    try {
+      CertificateFactory.getInstance("PKCS12")
+      p("bogusType=accepted")
+    } catch (CertificateException e) {
+      p("bogusType=refused")
+    }
+  }
+}

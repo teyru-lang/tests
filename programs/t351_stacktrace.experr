@@ -1,0 +1,2 @@
+java.lang.IllegalStateException: boom
+	at StackTraceTest.main(Native Method)

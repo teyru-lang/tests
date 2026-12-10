@@ -112,3 +112,5 @@ t214_stack_overflow java W2 the printer omits `throws InterruptedException` for 
 t216_stack_overflow_thread_uncaught java W2 the same, in a body that installs an uncaught-exception handler
 t217_class_initializer_race java W2 the same, in a body that awaits a class initialiser
 t245_dropped_reference java none System.liveBytes is Teyru's; java.lang.System has no such method, so javac rejects the printed file and there is nothing to compare the collector's live set with
+t352_sqlite out none jdbc:sqlite has no driver in the JDK: the printed Java compiles but DriverManager.getConnection throws "No suitable driver found" at run time, while Teyru's dlopen SQLite driver connects; there is no JDK output to agree with (see t352_sqlite.java.ref's header)
+t351_stacktrace out none stack traces here are native frames (file null, line -2, "(Native Method)") recovered from the C stack, where the JDK reports source files and lines; a throwable is also filled at its first throw rather than at construction, so an unthrown one has an empty trace (see t351_stacktrace.teyru header)

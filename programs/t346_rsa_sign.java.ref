@@ -1,0 +1,121 @@
+import java.security.KeyFactory;
+import java.security.Signature;
+import java.security.SignatureException;
+import java.security.interfaces.RSAPrivateKey;
+import java.security.interfaces.RSAPublicKey;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.HexFormat;
+
+public class T346 {
+  static void p(String s) { System.out.println(s); }
+
+  static String hex(byte[] b) {
+    StringBuilder sb = new StringBuilder();
+    int i = 0;
+    while (i != b.length) {
+      int v = b[i] & 255;
+      sb.append("0123456789abcdef".charAt(v / 16));
+      sb.append("0123456789abcdef".charAt(v % 16));
+      i++;
+    }
+    return sb.toString();
+  }
+
+  static final String RSA_PUBLIC = "30819f300d06092a864886f70d010101050003818d0030818902818100c942650cf927f8a3a7308623884dd9968ae3c9514585bc1804e8f53d334dd2d10ad33b3f71e30ff1cd18b06a7e9d7b5158002f7142497d1e813c315f49095118b417d8bdc775d48209beee16e720d030d88947a80dc3d9f88fe4fd889517c8ebe3f432d1fbed542bf473a33c2c26e320a7d243b52e2bcced66aa8b67c37f6d530203010001";
+  static final String RSA_PRIVATE = "30820278020100300d06092a864886f70d0101010500048202623082025e02010002818100c942650cf927f8a3a7308623884dd9968ae3c9514585bc1804e8f53d334dd2d10ad33b3f71e30ff1cd18b06a7e9d7b5158002f7142497d1e813c315f49095118b417d8bdc775d48209beee16e720d030d88947a80dc3d9f88fe4fd889517c8ebe3f432d1fbed542bf473a33c2c26e320a7d243b52e2bcced66aa8b67c37f6d530203010001028181009b48d53b0b4b21f6f35ae744a73899f823b5d97111993c25b4342274540f69e7ccd86a506b88ec967ecedbdf6f4e07061e461654e6f658c99ea158ded23594118171bb42cb86e06253ccf63cf7869abb0096d337a04a9eba4f005b99084bf99979dcdd983722bf43b2eac7de6a39e800a41db577bb173eb7dcd0e087cbd32e61024100fab60c2c0ea8bbc88c6b9de276d1f45972c2d80150bb5e1083fe9fbca5ccf7959cbb0688529abdaa9654d18de9c3432d4769f76dd42a165f4a496b5d0b9ed59b024100cd8149140fd9c8bcf3955738dac4ba1da171e3e36eb3b2f413a9a4362bb7265276b313409872e7f636b091e7ae0cfb138b58ee03a684edcb28bd1e1829b8dea9024100ae0873189e3068f204efab5089f4a26ef927e1f3bfcbe0b70c39533f0bc4e55498d086ef58900bfaff91ef4958acefd3dd8fe46efbe91f50946bb4b889197fe3024100c4a2543e71fc3ceb2f575222009204539dcacff72a519f8593dada594af2f0242f97a170496e892d399f31bcb0f992b45cbd36e11f504a07fe6f1680a04b582102405b2a5d895a5a8b62acb9012593e583aa96e2f7ebc9bda88a40da2d09a69e848ab1ff89f650a76ae6c2adbc5f5e6f6f88e7e7f96c98aa2373ac3c114827e207df";
+  static final String RSA_SIGNATURE = "b7b1edf2ec8db20e67ac4e3460c705d558381e64a71beaf1fbc493ba4fc6064290f705da3070161963c50b94acd23043627f1a907ee052e941865a4e4111a4730f4ba77624f5831c33d72c39ec04a1b26baead466ad7b9fe28c25f9325ea967383a945e4d7ca4f243f639fc55148186b32c4cee2cd930a2239cf256c7908f299";
+
+  public static void main(String[] args) throws Exception {
+    HexFormat hf = HexFormat.of();
+    KeyFactory kf = KeyFactory.getInstance("RSA");
+    RSAPublicKey pub = (RSAPublicKey) kf.generatePublic(new X509EncodedKeySpec(hf.parseHex(RSA_PUBLIC)));
+    RSAPrivateKey priv = (RSAPrivateKey) kf.generatePrivate(new PKCS8EncodedKeySpec(hf.parseHex(RSA_PRIVATE)));
+    byte[] msg = "the message to sign".getBytes();
+    byte[] fixture = hf.parseHex(RSA_SIGNATURE);
+
+    Signature verify = Signature.getInstance("SHA256withRSA");
+    verify.initVerify(pub);
+    verify.update(msg);
+    p("verify-fixture=" + verify.verify(fixture));
+
+    byte[] tampered = new byte[fixture.length];
+    System.arraycopy(fixture, 0, tampered, 0, fixture.length);
+    tampered[fixture.length - 1] = (byte) (tampered[fixture.length - 1] ^ 1);
+    Signature verify2 = Signature.getInstance("SHA256withRSA");
+    verify2.initVerify(pub);
+    verify2.update(msg);
+    p("verify-tampered=" + verify2.verify(tampered));
+
+    Signature signer = Signature.getInstance("SHA256withRSA");
+    signer.initSign(priv);
+    signer.update(msg);
+    byte[] sig = signer.sign();
+    p("sha256-sign=" + hex(sig));
+    p("sha256-matches-fixture=" + hex(sig).equals(RSA_SIGNATURE));
+
+    Signature roundtrip = Signature.getInstance("SHA256withRSA");
+    roundtrip.initVerify(pub);
+    roundtrip.update(msg);
+    p("sha256-roundtrip=" + roundtrip.verify(sig));
+
+    Signature incremental = Signature.getInstance("SHA256withRSA");
+    incremental.initSign(priv);
+    incremental.update((byte) 116);
+    incremental.update("he message to sign".getBytes());
+    p("incremental-matches=" + hex(incremental.sign()).equals(RSA_SIGNATURE));
+
+    Signature sha1 = Signature.getInstance("SHA1withRSA");
+    sha1.initSign(priv);
+    sha1.update(msg);
+    byte[] sig1 = sha1.sign();
+    p("sha1-sign=" + hex(sig1));
+    Signature sha1Verify = Signature.getInstance("SHA1withRSA");
+    sha1Verify.initVerify(pub);
+    sha1Verify.update(msg);
+    p("sha1-roundtrip=" + sha1Verify.verify(sig1));
+    byte[] tampered1 = new byte[sig1.length];
+    System.arraycopy(sig1, 0, tampered1, 0, sig1.length);
+    tampered1[0] = (byte) (tampered1[0] ^ 1);
+    Signature sha1Verify2 = Signature.getInstance("SHA1withRSA");
+    sha1Verify2.initVerify(pub);
+    sha1Verify2.update(msg);
+    p("sha1-tampered=" + sha1Verify2.verify(tampered1));
+
+    Signature wrongMode = Signature.getInstance("SHA256withRSA");
+    wrongMode.initVerify(pub);
+    try {
+      wrongMode.sign();
+      p("sign-in-verify-mode=accepted");
+    } catch (SignatureException e) {
+      p("sign-in-verify-mode=refused");
+    }
+    Signature wrongMode2 = Signature.getInstance("SHA256withRSA");
+    wrongMode2.initSign(priv);
+    try {
+      wrongMode2.verify(sig);
+      p("verify-in-sign-mode=accepted");
+    } catch (SignatureException e) {
+      p("verify-in-sign-mode=refused");
+    }
+    Signature fresh = Signature.getInstance("SHA256withRSA");
+    try {
+      fresh.update(msg);
+      p("update-uninitialized=accepted");
+    } catch (SignatureException e) {
+      p("update-uninitialized=refused");
+    }
+    try {
+      fresh.sign();
+      p("sign-uninitialized=accepted");
+    } catch (SignatureException e) {
+      p("sign-uninitialized=refused");
+    }
+    try {
+      fresh.verify(sig);
+      p("verify-uninitialized=accepted");
+    } catch (SignatureException e) {
+      p("verify-uninitialized=refused");
+    }
+  }
+}

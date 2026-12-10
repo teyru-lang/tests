@@ -1,0 +1,69 @@
+class StackTraceTest {
+  static int busy(int n) {
+    int s = n;
+    for (int i = 0; i < 64; i++) {
+      s = s * 31 + i;
+      s = s ^ (s >> 3);
+      s = s + (s << 1);
+    }
+    return s;
+  }
+
+  static void innermost(int n) {
+    if (busy(n) == 424242) {
+      System.out.println("unreachable");
+    }
+    throw new IllegalStateException("boom");
+  }
+
+  static void middle(int n) {
+    if (busy(n + 1) == 424242) {
+      System.out.println("unreachable");
+    }
+    innermost(n + 1);
+  }
+
+  static void outer(int n) {
+    if (busy(n + 2) == 424242) {
+      System.out.println("unreachable");
+    }
+    middle(n + 1);
+  }
+
+  public static void main(String[] args) {
+    try {
+      outer(7);
+    } catch (IllegalStateException e) {
+      StackTraceElement[] tr = e.getStackTrace();
+      System.out.println("count>=3=" + (tr.length >= 3));
+      System.out.println("count>=4=" + (tr.length >= 4));
+      System.out.println("top=" + tr[0].getMethodName());
+      System.out.println("second=" + tr[1].getMethodName());
+      System.out.println("third=" + tr[2].getMethodName());
+      System.out.println("topclass=" + tr[0].getClassName());
+      System.out.println("secondclass=" + tr[1].getClassName());
+      System.out.println("file=" + tr[0].getFileName());
+      System.out.println("line=" + tr[0].getLineNumber());
+      System.out.println("native=" + tr[0].isNativeMethod());
+      System.out.println("elem=" + tr[0].toString());
+      StackTraceElement[] again = e.getStackTrace();
+      System.out.println("again=" + (again.length == tr.length) + "," + (again[0].getMethodName().equals(tr[0].getMethodName())));
+      try {
+        innermost(3);
+      } catch (IllegalStateException root) {
+        try {
+          throw new IllegalStateException("wrap", root);
+        } catch (IllegalStateException w) {
+          w.printStackTrace(System.out);
+          System.out.println("cause=" + w.getCause().toString());
+        }
+      }
+    }
+    try {
+      throw new IllegalStateException("boom");
+    } catch (IllegalStateException e) {
+      e.printStackTrace();
+    }
+    System.out.println("unthrown=" + new IllegalStateException("fresh").getStackTrace().length);
+  }
+}

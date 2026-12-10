@@ -1,0 +1,196 @@
+import teyru.*
+
+// Server-Sent Events: a scripted event-stream, parsed one event at a time.
+//
+// There is no .java.ref for this case and there cannot be one: the JDK has no
+// Server-Sent Events client to run the twin against. The .expected file is
+// therefore hand-derived from the script below by applying the HTML event
+// stream rules to it by hand, and each expectation is named at the thing it
+// comes from:
+//
+//   * a comment line (starting ":") is ignored
+//   * "data: hel" and "lo" arrive in separate writes and separate chunks, so
+//     the line "data: hello" is only complete in the parser's buffer
+//   * two data: lines join with "\n" and no trailing newline
+//   * no event: field means the type is "message"; a data: field with no
+//     colon at all has the empty value, which still dispatches (data == "")
+//   * a block with no data: dispatches nothing, but its id: still advances
+//     the last event ID the next event carries
+//   * retry: is carried on its event and remembered by the source
+//   * after five events the client closes mid-stream, with a sixth event
+//     already sent and unread, and the next read is the end of the stream
+//   * a 200 with the wrong content type and a 404 with the right one are both
+//     refused with SseException before any event is read
+//   * a stream that ends cleanly (final chunk) reads its event, then null,
+//     then null again
+class ScriptedServer implements Runnable {
+  private ServerSocket listener
+  volatile String firstRequestLine = ""
+  volatile String firstAccept = ""
+  int served = 0
+
+  public ScriptedServer(ServerSocket listener) {
+    this.listener = listener
+  }
+
+  public void run() {
+    try {
+      listener.setSoTimeout(10000)
+      for (int i = 0 : i < 4 : i++) {
+        serve(i)
+        served++
+      }
+    } catch (Exception e) {
+      // Nothing is printed from here: this runs on its own thread, and a
+      // server that could not speak its script leaves the client reading an
+      // ended stream, which the client says in its own lines.
+    } finally {
+      listener.close()
+    }
+  }
+
+  private void serve(int which) {
+    Socket peer = listener.accept()
+    peer.setSoTimeout(10000)
+    readRequest(peer, which)
+    if (which == 0) {
+      stream(peer)
+    } else if (which == 1) {
+      write(peer, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 4\r\nConnection: close\r\n\r\nnope")
+      peer.close()
+    } else if (which == 2) {
+      write(peer, "HTTP/1.1 404 Not Found\r\nContent-Type: text/event-stream\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+      peer.close()
+    } else {
+      write(peer, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n")
+      write(peer, chunk("data: last\r\n\r\n"))
+      write(peer, "0\r\n\r\n")
+      peer.close()
+    }
+  }
+
+  private void readRequest(Socket peer, int which) {
+    SocketInputStream in = peer.getInputStream()
+    String line = in.readLine()
+    if (which == 0 && line != null) {
+      firstRequestLine = line
+    }
+    while (line != null && line.isEmpty() == false) {
+      line = in.readLine()
+      if (which == 0 && line != null && line.indexOf("Accept:") == 0) {
+        firstAccept = line
+      }
+    }
+  }
+
+  // The main script. The 90ms pauses are what make the split writes two
+  // reads on the client rather than one coalesced read -- the parser must
+  // cope either way, and the pause is the honest way to ask it to.
+  private void stream(Socket peer) {
+    write(peer, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nCache-Control: no-cache\r\n\r\n")
+    write(peer, chunk(": welcome\r\nevent: greeting\r\nid: 1\r\ndata: hel"))
+    pause()
+    write(peer, chunk("lo\r\n\r\n"))
+    write(peer, chunk("data: first\r\nda"))
+    pause()
+    write(peer, chunk("ta: second\r\n\r\n"))
+    write(peer, chunk("event: tick\r\nid: 42\r\nretry: 2500\r\ndata: {}\r\n\r\n"))
+    write(peer, chunk("data\r\n\r\n"))
+    write(peer, chunk("event: ping\r\nid: 99\r\n\r\n"))
+    write(peer, chunk("data: after-ping\r\n\r\n"))
+    write(peer, chunk("data: never-read\r\n\r\n"))
+    // Stay open until the client goes away: close-mid-stream is the client's
+    // move to make, and this read is how the server learns it was made.
+    SocketInputStream in = peer.getInputStream()
+    while (in.read() >= 0) {}
+    peer.close()
+  }
+
+  private void pause() {
+    try {
+      Thread.sleep(90)
+    } catch (InterruptedException e) {}
+  }
+
+  private void write(Socket peer, String text) {
+    peer.getOutputStream().write(text)
+    peer.getOutputStream().flush()
+  }
+
+  private String chunk(String body) {
+    return Integer.toHexString(body.getBytes().length) + "\r\n" + body + "\r\n"
+  }
+}
+
+class T348 {
+  public static void main(String[] args) throws Exception {
+    ServerSocket listener = new ServerSocket(0)
+    ScriptedServer script = new ScriptedServer(listener)
+    Thread serving = new Thread(script, "sse-script")
+    serving.start()
+    String base = "http://127.0.0.1:" + listener.getLocalPort()
+
+    EventSource source = new EventSource(base + "/events")
+    System.out.println("request -> " + script.firstRequestLine)
+    System.out.println("accept -> " + script.firstAccept)
+    for (int i = 0 : i < 5 : i++) {
+      show("event" + (i + 1), source.next())
+    }
+    System.out.println("last-id=" + source.getLastEventId() + " retry=" + source.getRetryMs())
+    source.close()
+    System.out.println("after-close -> " + source.next())
+    System.out.println("closed=" + source.isClosed())
+
+    try {
+      EventSource wrong = EventSource.connect(base + "/plain")
+      wrong.close()
+      System.out.println("wrong-type -> <connected>")
+    } catch (SseException e) {
+      System.out.println("wrong-type -> " + e.getClass().getName() + " status=" + e.status + " msg=[" + e.getMessage() + "]")
+    }
+
+    try {
+      EventSource missing = EventSource.connect(base + "/missing")
+      missing.close()
+      System.out.println("missing -> <connected>")
+    } catch (SseException e) {
+      System.out.println("missing -> " + e.getClass().getName() + " status=" + e.status + " msg=[" + e.getMessage() + "]")
+    }
+
+    EventSource tail = new EventSource(base + "/tail")
+    show("tail", tail.next())
+    System.out.println("tail-eof -> " + tail.next())
+    System.out.println("tail-eof-again -> " + tail.next())
+    tail.close()
+
+    serving.join()
+    listener.close()
+    System.out.println("served=" + script.served)
+    System.out.println("done")
+  }
+
+  static void show(String label, SseEvent ev) {
+    if (ev == null) {
+      System.out.println(label + " -> <null>")
+      return
+    }
+    System.out.println(label + " -> type=" + ev.type + " data=[" + escaped(ev.data) + "] id=" + ev.id + " retryMs=" + ev.retryMs)
+  }
+
+  // The newline joining multi-line data is shown as \n so each event stays
+  // on the one output line the .expected file compares.
+  static String escaped(String s) {
+    StringBuilder b = new StringBuilder()
+    for (int i = 0 : i < s.length() : i++) {
+      char c = s.charAt(i)
+      if (c == '\n') {
+        b.append("\\n")
+      } else if (c == '\r') {
+        b.append("\\r")
+      } else {
+        b.append(c)
+      }
+    }
+    return b.toString()
+  }
+}

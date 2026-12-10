@@ -1,0 +1,114 @@
+/* Charsets: the six standard charsets through String(byte[], Charset),
+   String.getBytes(Charset) and Charset.forName, against the JDK.
+
+   Every line is a hex byte string or a list of code units on purpose: the
+   malformed and BOM cases are about which bytes and units come back, and a
+   printed replacement character would hide whether one came back or three.
+   The expectation is OpenJDK 21's run of the twin beside this file. The one
+   line that differs between the twins is the alias count: aliases() is a
+   String[] here and a Set<String> in the JDK (see lib/63_charset.teyru). */
+import java.nio.charset.Charset
+import java.nio.charset.StandardCharsets
+
+class CharsetMain {
+  static String hex(byte[] b) {
+    String digits = "0123456789abcdef"
+    StringBuilder sb = new StringBuilder()
+    for (var i = 0 : i < b.length : i++) {
+      if (i > 0) {
+        sb.append(" ")
+      }
+      int v = b[i] & 0xFF
+      sb.append(digits.charAt(v >> 4)).append(digits.charAt(v & 15))
+    }
+    return sb.toString()
+  }
+
+  static String codes(String s) {
+    StringBuilder sb = new StringBuilder()
+    for (var i = 0 : i < s.length() : i++) {
+      if (i > 0) {
+        sb.append(",")
+      }
+      sb.append((int) s.charAt(i))
+    }
+    return sb.toString()
+  }
+
+  static void show(Charset cs) {
+    System.out.println(cs.name() + " aliases=" + cs.aliases().length + " canEncode=" + cs.canEncode())
+  }
+
+  public static void main(String[] a) {
+    show(StandardCharsets.UTF_8)
+    show(StandardCharsets.US_ASCII)
+    show(StandardCharsets.ISO_8859_1)
+    show(StandardCharsets.UTF_16)
+    show(StandardCharsets.UTF_16BE)
+    show(StandardCharsets.UTF_16LE)
+
+    System.out.println("forName utf-8=" + (Charset.forName("utf-8") == StandardCharsets.UTF_8))
+    System.out.println("forName UTF8=" + (Charset.forName("UTF8") == StandardCharsets.UTF_8))
+    System.out.println("forName Utf-16LE=" + (Charset.forName("Utf-16LE") == StandardCharsets.UTF_16LE))
+    System.out.println("forName ascii=" + (Charset.forName("ascii") == StandardCharsets.US_ASCII))
+    System.out.println("forName latin1=" + (Charset.forName("latin1") == StandardCharsets.ISO_8859_1))
+    System.out.println("forName unicode=" + (Charset.forName("unicode") == StandardCharsets.UTF_16))
+    System.out.println("default=" + Charset.defaultCharset().name())
+
+    try {
+      Charset.forName("bogus-xyz")
+      System.out.println("unknown=none")
+    } catch (UnsupportedCharsetException e) {
+      System.out.println("unknown=UnsupportedCharsetException")
+    }
+    try {
+      Charset.forName(null)
+      System.out.println("nullname=none")
+    } catch (IllegalArgumentException e) {
+      System.out.println("nullname=IllegalArgumentException")
+    }
+
+    String s = "A\u00e9\u20ac\ud83d\ude00"
+    System.out.println("bytes utf8=" + hex(s.getBytes(StandardCharsets.UTF_8)))
+    System.out.println("bytes ascii=" + hex(s.getBytes(StandardCharsets.US_ASCII)))
+    System.out.println("bytes latin1=" + hex(s.getBytes(StandardCharsets.ISO_8859_1)))
+    System.out.println("bytes utf16=" + hex(s.getBytes(StandardCharsets.UTF_16)))
+    System.out.println("bytes utf16be=" + hex(s.getBytes(StandardCharsets.UTF_16BE)))
+    System.out.println("bytes utf16le=" + hex(s.getBytes(StandardCharsets.UTF_16LE)))
+    System.out.println("bytes empty16=" + hex("".getBytes(StandardCharsets.UTF_16)))
+
+    String lone = "A\uD800B"
+    System.out.println("lone utf8=" + hex(lone.getBytes(StandardCharsets.UTF_8)))
+    System.out.println("lone ascii=" + hex(lone.getBytes(StandardCharsets.US_ASCII)))
+    System.out.println("lone utf16be=" + hex(lone.getBytes(StandardCharsets.UTF_16BE)))
+
+    System.out.println("ctor utf16le=" + codes(new String(new byte[] { 0x41, 0, 0x42, 0 }, StandardCharsets.UTF_16LE)))
+    System.out.println("roundtrip utf16=" + new String(s.getBytes(StandardCharsets.UTF_16), StandardCharsets.UTF_16).equals(s))
+    System.out.println("bom be=" + new String(new byte[] {(byte) 0xFE, (byte) 0xFF, 0, 0x41, 0, 0x42 }, StandardCharsets.UTF_16))
+    System.out.println("bom le=" + new String(new byte[] {(byte) 0xFF, (byte) 0xFE, 0x41, 0, 0x42, 0 }, StandardCharsets.UTF_16))
+    System.out.println("no bom=" + new String(new byte[] { 0, 0x41, 0, 0x42 }, StandardCharsets.UTF_16))
+    System.out.println("be bom kept=" + codes(new String(new byte[] {(byte) 0xFE, (byte) 0xFF, 0, 0x41 }, StandardCharsets.UTF_16BE)))
+    System.out.println("odd=" + codes(new String(new byte[] { 0, 0x41, 0 }, StandardCharsets.UTF_16BE)))
+    System.out.println("lone high=" + codes(new String(new byte[] { 0, (byte) 0xD8, 0x41, 0 }, StandardCharsets.UTF_16LE)))
+    System.out.println("ascii bad=" + codes(new String(new byte[] {(byte) 0x80, (byte) 0xE9, 0x41 }, StandardCharsets.US_ASCII)))
+    System.out.println("latin1 e9=" + codes(new String(new byte[] {(byte) 0xE9 }, StandardCharsets.ISO_8859_1)))
+    System.out.println("utf8 bad=" + codes(new String(new byte[] {(byte) 0xC3, 0x28, (byte) 0xE2, (byte) 0x82 }, StandardCharsets.UTF_8)))
+    System.out.println("offset=" + codes(new String(new byte[] { 0x41, (byte) 0xE9, 0x42 }, 1, 1, StandardCharsets.ISO_8859_1)))
+    System.out.println("named ctor=" + codes(new String(new byte[] {(byte) 0xE9 }, "ISO-8859-1")))
+    System.out.println("named bytes=" + hex("A\u00e9".getBytes("ISO-8859-1")))
+
+    try {
+      new String(new byte[] { 0x41 }, "bogus-xyz")
+      System.out.println("named unknown=none")
+    } catch (UnsupportedEncodingException e) {
+      System.out.println("named unknown=UnsupportedEncodingException")
+    }
+    try {
+      "A".getBytes(StandardCharsets.UTF_8)
+      new String(new byte[] { 0x41 }, (Charset) null)
+      System.out.println("null cs=none")
+    } catch (NullPointerException e) {
+      System.out.println("null cs=NullPointerException")
+    }
+  }
+}

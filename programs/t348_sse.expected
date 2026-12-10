@@ -1,0 +1,17 @@
+request -> GET /events HTTP/1.1
+accept -> Accept: text/event-stream
+event1 -> type=greeting data=[hello] id=1 retryMs=-1
+event2 -> type=message data=[first\nsecond] id=1 retryMs=-1
+event3 -> type=tick data=[{}] id=42 retryMs=2500
+event4 -> type=message data=[] id=42 retryMs=-1
+event5 -> type=message data=[after-ping] id=99 retryMs=-1
+last-id=99 retry=2500
+after-close -> null
+closed=true
+wrong-type -> teyru.SseException status=200 msg=[expected text/event-stream, got 'text/plain']
+missing -> teyru.SseException status=404 msg=[expected 200 from an event stream, got 404]
+tail -> type=message data=[last] id= retryMs=-1
+tail-eof -> null
+tail-eof-again -> null
+served=4
+done

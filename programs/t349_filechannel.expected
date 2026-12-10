@@ -1,0 +1,13 @@
+wrote=10 pos=10 left=0
+pwrite=3 pos=10 size=10
+pread=5 data=2ABC6 pos=10
+read=10 data=012ABC6789
+eof=-1
+truncSize=4
+forced=true
+trylock=called
+moved=4 srcPos=4 dstSize=4
+dstRead=4 data=012A
+outOpen=false
+srcOpen=false
+deleted=true,true

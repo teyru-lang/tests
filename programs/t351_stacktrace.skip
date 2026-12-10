@@ -1,0 +1,1 @@
+!linux # stack traces resolve through the Linux ELF symbol table; other platforms degrade to an empty trace

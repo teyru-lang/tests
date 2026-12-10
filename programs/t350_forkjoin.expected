@@ -1,0 +1,15 @@
+par2=2
+sum=500500 done=true
+invokeMain=5050
+commonParPos=true
+deep2=63
+deep1=31
+term1=true
+action=5050
+failJoin=boom
+failParent=IllegalStateException
+failGet=boom
+manual=true value=9
+manualFail=bad
+cancel=true,true,true
+term2=true,true

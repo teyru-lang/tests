@@ -1,0 +1,41 @@
+UTF-8 aliases=2 canEncode=true
+US-ASCII aliases=13 canEncode=true
+ISO-8859-1 aliases=14 canEncode=true
+UTF-16 aliases=4 canEncode=true
+UTF-16BE aliases=4 canEncode=true
+UTF-16LE aliases=3 canEncode=true
+forName utf-8=true
+forName UTF8=true
+forName Utf-16LE=true
+forName ascii=true
+forName latin1=true
+forName unicode=true
+default=UTF-8
+unknown=UnsupportedCharsetException
+nullname=IllegalArgumentException
+bytes utf8=41 c3 a9 e2 82 ac f0 9f 98 80
+bytes ascii=41 3f 3f 3f
+bytes latin1=41 e9 3f 3f
+bytes utf16=fe ff 00 41 00 e9 20 ac d8 3d de 00
+bytes utf16be=00 41 00 e9 20 ac d8 3d de 00
+bytes utf16le=41 00 e9 00 ac 20 3d d8 00 de
+bytes empty16=
+lone utf8=41 3f 42
+lone ascii=41 3f 42
+lone utf16be=00 41 ff fd 00 42
+ctor utf16le=65,66
+roundtrip utf16=true
+bom be=AB
+bom le=AB
+no bom=AB
+be bom kept=65279,65
+odd=65,65533
+lone high=65533
+ascii bad=65533,65533,65
+latin1 e9=233
+utf8 bad=65533,40,65533
+offset=233
+named ctor=233
+named bytes=41 e9
+named unknown=UnsupportedEncodingException
+null cs=NullPointerException

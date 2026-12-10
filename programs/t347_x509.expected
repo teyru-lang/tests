@@ -1,0 +1,21 @@
+factory=X.509
+type=X.509
+encodedLen=884
+subject=C=US, O=Teyru Tests, CN=example.test
+subject2253=C=US,O=Teyru Tests,CN=example.test
+subject1779=C=US, O=Teyru Tests, CN=example.test
+issuer=C=US, O=Teyru Tests, CN=example.test
+serial=305441741
+serialHex=1234abcd
+notBeforeMillis=1796899009000
+notAfterMillis=2112259009000
+version=3
+keyAlg=RSA
+keyBits=2048
+keyExp=65537
+san=2:example.test
+san=2:www.example.test
+badDer=refused
+empty=refused
+nullStream=refused
+bogusType=refused

@@ -1,0 +1,55 @@
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+class T349FileChannel {
+  static String text(ByteBuffer b) {
+    String s = "";
+    while (b.hasRemaining()) {
+      s += (char) b.get();
+    }
+    return s;
+  }
+
+  public static void main(String[] a) {
+    Path src = Path.of("t349.tmp");
+    Path dst = Path.of("t349b.tmp");
+    FileChannel fc = FileChannel.open(src, StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+    ByteBuffer w = ByteBuffer.wrap("0123456789".getBytes());
+    int wrote = fc.write(w);
+    System.out.println("wrote=" + wrote + " pos=" + fc.position() + " left=" + w.remaining());
+    ByteBuffer mid = ByteBuffer.wrap("ABC".getBytes());
+    int pw = fc.write(mid, 3L);
+    System.out.println("pwrite=" + pw + " pos=" + fc.position() + " size=" + fc.size());
+    ByteBuffer r = ByteBuffer.allocate(5);
+    int pr = fc.read(r, 2L);
+    r.flip();
+    System.out.println("pread=" + pr + " data=" + text(r) + " pos=" + fc.position());
+    fc.position(0L);
+    ByteBuffer all = ByteBuffer.allocate(16);
+    int sr = fc.read(all);
+    all.flip();
+    System.out.println("read=" + sr + " data=" + text(all));
+    System.out.println("eof=" + fc.read(ByteBuffer.allocate(4)));
+    fc.truncate(4L);
+    System.out.println("truncSize=" + fc.size());
+    fc.force(true);
+    System.out.println("forced=true");
+    fc.tryLock();
+    System.out.println("trylock=called");
+    FileChannel out = FileChannel.open(dst, StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+    long moved = fc.transferTo(0L, 4L, out);
+    System.out.println("moved=" + moved + " srcPos=" + fc.position() + " dstSize=" + out.size());
+    out.position(0L);
+    ByteBuffer got = ByteBuffer.allocate(8);
+    int gr = out.read(got);
+    got.flip();
+    System.out.println("dstRead=" + gr + " data=" + text(got));
+    out.close();
+    System.out.println("outOpen=" + out.isOpen());
+    fc.close();
+    System.out.println("srcOpen=" + fc.isOpen());
+    System.out.println("deleted=" + Files.deleteIfExists(src) + "," + Files.deleteIfExists(dst));
+  }
+}

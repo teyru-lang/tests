@@ -1,0 +1,104 @@
+// The Java spelling of t352_sqlite.teyru.
+//
+// This is NOT a runnable JDK twin and its output is not the .expected: the
+// JDK ships java.sql but no SQLite driver, so javac compiles the program
+// below and `java` then fails at the first getConnection with
+// "No suitable driver found for jdbc:sqlite:...". There is therefore no
+// OpenJDK 21 output to derive the expectation from -- t352_sqlite.expected
+// is hand-derived from the operations (see the header of the .teyru), and
+// the divergence from the JDK differential is entered in
+// tests/jdk-diff-allow.txt. Kept here so the shape a ported program writes
+// is visible in both spellings.
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+class SqliteTest {
+  public static void main(String[] args) throws Exception {
+    Path dir = Files.createTempDirectory("teyru-t352");
+    Path db = dir.resolve("test.db");
+
+    try {
+      DriverManager.getConnection("jdbc:postgresql://localhost/db");
+      System.out.println("bad url: accepted");
+    } catch (SQLException e) {
+      System.out.println("bad url: " + e.getMessage());
+    }
+
+    Connection c = DriverManager.getConnection("jdbc:sqlite:" + db.toString());
+    System.out.println("closed: " + c.isClosed());
+    System.out.println("autocommit: " + c.getAutoCommit());
+
+    Statement st = c.createStatement();
+    System.out.println("create: " + st.executeUpdate("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT, score REAL, note TEXT)"));
+
+    PreparedStatement ins = c.prepareStatement("INSERT INTO t (id, name, score, note) VALUES (?, ?, ?, ?)");
+    ins.setLong(1, 1);
+    ins.setString(2, "ada");
+    ins.setDouble(3, 2.5);
+    ins.setNull(4, java.sql.Types.VARCHAR);
+    System.out.println("insert1: " + ins.executeUpdate());
+    ins.setObject(1, Integer.valueOf(2));
+    ins.setObject(2, "grace");
+    ins.setObject(3, Double.valueOf(3.25));
+    ins.setObject(4, "ok");
+    System.out.println("insert2: " + ins.executeUpdate());
+    ins.close();
+
+    ResultSet rs = st.executeQuery("SELECT id, name, score, note FROM t ORDER BY id");
+    while (rs.next()) {
+      System.out.println("row: " + rs.getLong(1) + "," + rs.getString("NAME") + "," + rs.getDouble("Score") + "," + rs.getString(4));
+      System.out.println("wasNull: " + rs.wasNull() + " obj: " + rs.getObject(2) + " int: " + rs.getInt(1));
+    }
+    try {
+      rs.getString(1);
+      System.out.println("past end: accepted");
+    } catch (SQLException e) {
+      System.out.println("past end: " + e.getMessage());
+    }
+    rs.close();
+
+    System.out.println("execute select: " + st.execute("SELECT id FROM t"));
+    System.out.println("has rs: " + (st.getResultSet() != null));
+    System.out.println("execute update: " + st.execute("UPDATE t SET score = 9.5 WHERE id = 2"));
+    System.out.println("update count: " + st.getUpdateCount());
+
+    c.setAutoCommit(false);
+    st.executeUpdate("DELETE FROM t WHERE id = 1");
+    c.rollback();
+    c.setAutoCommit(true);
+    ResultSet count = st.executeQuery("SELECT COUNT(*) FROM t");
+    count.next();
+    System.out.println("after rollback count: " + count.getInt(1));
+    count.close();
+
+    System.out.println("delete: " + st.executeUpdate("DELETE FROM t WHERE id = 1"));
+
+    try {
+      st.executeQuery("SELECT * FROM missing_table");
+      System.out.println("missing: accepted");
+    } catch (SQLException e) {
+      System.out.println("missing: " + e.getMessage());
+    }
+    st.close();
+
+    c.close();
+    System.out.println("closed after: " + c.isClosed());
+    try {
+      c.createStatement();
+      System.out.println("closed conn: accepted");
+    } catch (SQLException e) {
+      System.out.println("closed conn: " + e.getMessage());
+    }
+
+    Files.delete(db);
+    Files.delete(dir);
+    System.out.println("cleaned: " + !Files.exists(dir));
+  }
+}

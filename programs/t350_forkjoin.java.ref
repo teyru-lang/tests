@@ -1,0 +1,190 @@
+// The Java this case was taken from, run by the JDK that produced the
+// .expected file beside it:
+//
+//   cp tests/programs/t350_forkjoin.java.ref /tmp/ForkJoinTest.java
+//   javac -d /tmp/out /tmp/ForkJoinTest.java
+//   java -cp /tmp/out ForkJoinTest
+
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.RecursiveAction;
+import java.util.concurrent.RecursiveTask;
+
+class ForkJoinTest {
+  static class SumTask extends RecursiveTask<Integer> {
+    int lo;
+    int hi;
+
+    SumTask(int lo, int hi) {
+      this.lo = lo;
+      this.hi = hi;
+    }
+
+    @Override
+    public Integer compute() {
+      if (this.hi - this.lo <= 10) {
+        int s = 0;
+        for (int i = this.lo; i <= this.hi; i++) {
+          s = s + i;
+        }
+        return s;
+      }
+      int mid = (this.lo + this.hi) / 2;
+      SumTask left = new SumTask(this.lo, mid);
+      left.fork();
+      int right = new SumTask(mid + 1, this.hi).compute();
+      return left.join() + right;
+    }
+  }
+
+  static class DeepTask extends RecursiveTask<Integer> {
+    int depth;
+
+    DeepTask(int depth) {
+      this.depth = depth;
+    }
+
+    @Override
+    public Integer compute() {
+      if (this.depth == 0) {
+        return 1;
+      }
+      DeepTask a = new DeepTask(this.depth - 1);
+      DeepTask b = new DeepTask(this.depth - 1);
+      a.fork();
+      b.fork();
+      return 1 + a.join() + b.join();
+    }
+  }
+
+  static class ActionTask extends RecursiveAction {
+    int lo;
+    int hi;
+    int result;
+
+    ActionTask(int lo, int hi) {
+      this.lo = lo;
+      this.hi = hi;
+    }
+
+    @Override
+    protected void compute() {
+      if (this.hi - this.lo <= 10) {
+        int s = 0;
+        for (int i = this.lo; i <= this.hi; i++) {
+          s = s + i;
+        }
+        this.result = s;
+        return;
+      }
+      int mid = (this.lo + this.hi) / 2;
+      ActionTask left = new ActionTask(this.lo, mid);
+      left.fork();
+      ActionTask right = new ActionTask(mid + 1, this.hi);
+      right.compute();
+      left.join();
+      this.result = left.result + right.result;
+    }
+  }
+
+  static class FailingTask extends RecursiveTask<Integer> {
+    @Override
+    public Integer compute() {
+      throw new IllegalStateException("boom");
+    }
+  }
+
+  static class ParentTask extends RecursiveTask<Integer> {
+    @Override
+    public Integer compute() {
+      FailingTask child = new FailingTask();
+      child.fork();
+      return child.join();
+    }
+  }
+
+  static class ManualTask extends RecursiveTask<Integer> {
+    @Override
+    public Integer compute() {
+      return -1;
+    }
+
+    void finish(int v) {
+      this.complete(v);
+    }
+
+    void failIt() {
+      this.completeExceptionally(new IllegalArgumentException("bad"));
+    }
+  }
+
+  public static void main(String[] a) throws Exception {
+    ForkJoinPool pool2 = new ForkJoinPool(2);
+    System.out.println("par2=" + pool2.getParallelism());
+    SumTask sum = new SumTask(1, 1000);
+    int total = pool2.invoke(sum);
+    System.out.println("sum=" + total + " done=" + sum.isDone());
+
+    System.out.println("invokeMain=" + new SumTask(1, 100).invoke());
+    System.out.println("commonParPos=" + (ForkJoinPool.commonPool().getParallelism() > 0));
+
+    int deep = pool2.invoke(new DeepTask(5));
+    System.out.println("deep2=" + deep);
+
+    ForkJoinPool pool1 = new ForkJoinPool(1);
+    int deep1 = pool1.invoke(new DeepTask(4));
+    System.out.println("deep1=" + deep1);
+    pool1.shutdown();
+    System.out.println("term1=" + pool1.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS));
+
+    ActionTask action = new ActionTask(1, 100);
+    pool2.invoke(action);
+    System.out.println("action=" + action.result);
+
+    try {
+      FailingTask failing = new FailingTask();
+      failing.fork();
+      failing.join();
+    } catch (IllegalStateException e) {
+      System.out.println("failJoin=" + e.getMessage());
+    }
+    try {
+      ParentTask parent = new ParentTask();
+      parent.fork();
+      parent.join();
+    } catch (IllegalStateException e) {
+      // The type is the assertion here: the JDK's re-reporting of a
+      // failure that crossed a worker boundary rewrites the message, so
+      // printing it would pin this test to that rewrite.
+      System.out.println("failParent=IllegalStateException");
+    }
+
+    FailingTask viaGet = new FailingTask();
+    viaGet.fork();
+    try {
+      viaGet.get();
+    } catch (ExecutionException e) {
+      System.out.println("failGet=" + e.getCause().getMessage());
+    }
+
+    ManualTask manual = new ManualTask();
+    manual.finish(7);
+    manual.finish(9);
+    System.out.println("manual=" + manual.isDone() + " value=" + manual.join());
+
+    ManualTask manualBad = new ManualTask();
+    manualBad.failIt();
+    try {
+      manualBad.join();
+    } catch (IllegalArgumentException e) {
+      System.out.println("manualFail=" + e.getMessage());
+    }
+
+    FailingTask never = new FailingTask();
+    boolean cancelled = never.cancel(false);
+    System.out.println("cancel=" + cancelled + "," + never.isCancelled() + "," + never.isDone());
+
+    pool2.shutdown();
+    System.out.println("term2=" + pool2.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS) + "," + pool2.isTerminated());
+  }
+}
