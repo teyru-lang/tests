@@ -15,7 +15,18 @@ class ProfileTest {
      its own at the -O1 the harness builds with -- a small single-site
      body was inlined into main there and vanished from the report. */
   static int busySpin(int n) {
+    return busySpinR(n, 4)
+  }
+
+  /* Bounded recursion: an optimiser can inline one level of a recursive
+     call, not all of it, so a busySpinR frame survives at -O2 where a flat
+     body was inlined whole and vanished from the report. The depth is a
+     small constant, never the seed, because callers pass a growing sink. */
+  static int busySpinR(int n, int depth) {
     int s = n + 1
+    if (depth > 0) {
+      s = s + busySpinR(n, depth - 1)
+    }
     for (int i = 0 : 6000 > i : i++) {
       s = s * 31 + i
       s = s ^ (s >> 3)
