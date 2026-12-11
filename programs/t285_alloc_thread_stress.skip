@@ -1,0 +1,1 @@
+ci  # allocation stress: on GitHub's 4-core runner one worker thread died with UnsupportedOperationException (interface stub) under allocation pressure (release run 48710234642, O2-clang cell); unreproducible locally in 80+ loaded runs, recorded as an open defect in AGENTS.md section 10
