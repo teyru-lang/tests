@@ -105,7 +105,7 @@ nothing.
 | `diagnostics/` | `name.teyru` and `name.code`: the program must be *rejected*, and the diagnostic named in `.code` must appear. The cases live here rather than as string literals in the compiler's test source, because a suite that keeps one of its parts inside the compiler is the compiler testing itself |
 | `native/` | the C implementation a `native` method gets linked against, plus `net_c_test.c`: the socket layer tested as C, because the failures that matter need a peer that is genuinely slow, silent or gone |
 | `java-compat/` | `name.java` and `name.expected`: an unmodified Java program, and what the JDK 21 printed when it ran it. The compiler reads `.java` as a source extension and the statement terminator is optional, so the subset these cases cover is the subset "Java source compiles unchanged" names |
-| `test-framework/` | one directory per case with `expected` (stdout, byte for byte) and `exit`: a project run with `teyru test`. `pass/` holds one passing test; `fail/` holds one passing and one failing test, so the command exits 1 and the case passes |
+| `test-framework/` | one directory per case with `expected` (stdout, byte for byte) and `exit`: a project run with `teyru test`. `pass/` holds one passing test; `fail/` holds one passing and one failing test, so the command exits 1 and the case passes. Beside them: `asserts/` (the assertion forms, message overloads included), `capture/` (a test's stdout held back and printed above its FAIL line), `selection/` (`@Disabled` and `@Tag` selection), `timeout/` (a hanging test killed and named; its `args` carries `-timeout 2s`), `no-tests/` (no tests at all is exit 2, so a mistyped path is not green) and `no-tests-ok/` (the same directory with `-no-tests-ok`, exit 0) |
 
 ### The files beside a program
 
@@ -152,8 +152,12 @@ program `emit-java` refuses is not compared, and the refusal says why.
 
 Appendix C of the fix plan is `t230_probe_core` and `t231_probe_strings`, with
 `t215`-`t219` adding the formatting, boxing, collection, exception and Unicode
-families. They are the red half of W5, W6 and W7: each one fails here until the
-work item it names in `known-failures.txt` lands.
+families. They were the red half of W5, W6 and W7: each one failed here until the
+work item it named in `known-failures.txt` landed. That work has landed --
+`known-failures.txt` now lists no cases at all (comments only), and its comments
+record `t231_probe_strings`, `t232_probe_format`, `t234_probe_collections` and
+`t236_probe_unicode` turning green. A probe is now simply a passing case, kept so
+that a regression against the JDK's answer is a failure rather than a silence.
 
 ## Licence
 
