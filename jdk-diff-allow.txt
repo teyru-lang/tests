@@ -112,5 +112,41 @@ t214_stack_overflow java W2 the printer omits `throws InterruptedException` for 
 t216_stack_overflow_thread_uncaught java W2 the same, in a body that installs an uncaught-exception handler
 t217_class_initializer_race java W2 the same, in a body that awaits a class initialiser
 t245_dropped_reference java none System.liveBytes is Teyru's; java.lang.System has no such method, so javac rejects the printed file and there is nothing to compare the collector's live set with
-t352_sqlite out none jdbc:sqlite has no driver in the JDK: the printed Java compiles but DriverManager.getConnection throws "No suitable driver found" at run time, while Teyru's dlopen SQLite driver connects; there is no JDK output to agree with (see t352_sqlite.java.ref's header)
+t352_sqlite java none the printed Java calls the one-argument setNull this library's PreparedStatement declares; the JDK's takes (int, int), so javac rejects it -- and beyond that jdbc:sqlite has no driver in the JDK at all (see t352_sqlite.java.ref's header)
 t351_stacktrace out none stack traces here are native frames (file null, line -2, "(Native Method)") recovered from the C stack, where the JDK reports source files and lines; a throwable is also filled at its first throw rather than at construction, so an unthrown one has an empty trace (see t351_stacktrace.teyru header)
+
+# ------------------------------------------------- the 0.6.0 library wave
+#
+# These programs are the standard-library wave's own tests. Where the class
+# has a JDK counterpart emit-java now imports it (internal/util/javaname.go);
+# where it is Teyru's own the printer refuses it by name and the case is not
+# translated at all. What is left below is the middle: classes that exist in
+# both libraries but with a signature this library deliberately does not
+# copy -- no TimeUnit (timed forms take milliseconds), no checked exception
+# on a blocking call, a static convenience where the JDK has an instance --
+# so the printed Java is rejected by javac, plus three cases that compile and
+# run and differ because the library's behaviour is the design (a
+# millisecond-accepting DateFormat, a regex engine that names its refusals,
+# a resource bundle compiled in rather than read from the classpath).
+
+t326_locale out none DateFormat.format(long) here formats epoch milliseconds; the JDK's Format.format(Object) rejects a Long with IllegalArgumentException, so the printed Java throws where this library prints the date
+t335_locale_table out none the same DateFormat.format(long) difference, reached from the locale table cases
+t329_regex_refusals out none the refusals are the design: patterns the JDK accepts (\G, \R, \X, \h, \v, POSIX bracket classes, octal escapes, \p{...} script/block names) are named PatternSyntaxExceptions here, so the outputs differ on exactly those cases (AGENTS.md §10)
+t367_resourcebundle out none the bundle is compiled into this library and read from its own table; the JDK looks for t367msgs_de.properties on the classpath, finds none, and throws MissingResourceException
+t332_base64 java none Base64.encodeToString/decodeString here are static conveniences; the JDK's Base64 exposes an Encoder/Decoder instance and no static form, so javac rejects the printed calls
+t336_concurrent_extra java W2 the printer omits `throws InterruptedException`/`throws ExecutionException` for a body calling CompletableFuture.get, whose declarations this library does not carry
+t338_deadlines java none orTimeout(long) here takes milliseconds; the JDK's takes (long, TimeUnit) and this library has no TimeUnit -- the same shape Semaphore and ReentrantLock are refused for in the printer
+t339_phaser_invoke java none awaitTermination(long) here takes milliseconds; the JDK's takes (long, TimeUnit)
+t340_completion_service java none CompletionService.poll(long) here takes milliseconds; the JDK's takes (long, TimeUnit)
+t341_timeunit_factory java none awaitTermination(long) here takes milliseconds; the JDK's takes (long, TimeUnit)
+t342_updaters java W2 the printer omits `throws InterruptedException` for a body joining a thread to await an updater's effect
+t343_thread_state java W2 the printer omits `throws InterruptedException` for a body calling Thread.join
+t344_uncaught java W2 the same, in a body whose threads report through an uncaught-exception handler
+t345_charset java none Charset.aliases() returns String[] here and a Set in the JDK (the deviation is named in lib/63's header); the printed `.length` has no JDK meaning
+t349_filechannel java none FileChannel's methods here declare no IOException; the JDK's do, so javac rejects the bodies that call them uncaught
+t350_forkjoin java none ForkJoinPool.awaitTermination(long) here takes milliseconds; the JDK's takes (long, TimeUnit)
+t356_steal java none the same awaitTermination(long) difference, in the work-stealing case
+t363_sha3 java none MessageDigest.getInstance declares NoSuchAlgorithmException in the JDK and nothing here, so javac rejects both the uncaught call and the catch that names it
+t371_filelock java none FileChannel.tryLock/lock here declare no IOException; the JDK's do
+t324_nio java none DatagramChannel.bind(int) here binds a port directly; the JDK's takes a SocketAddress, so javac rejects the printed call
+t337_concurrent_stress java none Exchanger.exchange(V, long) here takes milliseconds; the JDK's timed form takes (V, long, TimeUnit)
