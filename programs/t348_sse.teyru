@@ -27,6 +27,8 @@ class ScriptedServer implements Runnable {
   private ServerSocket listener
   volatile String firstRequestLine = ""
   volatile String firstAccept = ""
+  final CountDownLatch sent = new CountDownLatch(1)
+  final CountDownLatch closed = new CountDownLatch(1)
   int served = 0
 
   public ScriptedServer(ServerSocket listener) {
@@ -41,9 +43,7 @@ class ScriptedServer implements Runnable {
         served++
       }
     } catch (Exception e) {
-      // Nothing is printed from here: this runs on its own thread, and a
-      // server that could not speak its script leaves the client reading an
-      // ended stream, which the client says in its own lines.
+      throw new AssertionError("SSE script failed at request " + served + ": " + e)
     } finally {
       listener.close()
     }
@@ -99,11 +99,20 @@ class ScriptedServer implements Runnable {
     write(peer, chunk("event: ping\r\nid: 99\r\n\r\n"))
     write(peer, chunk("data: after-ping\r\n\r\n"))
     write(peer, chunk("data: never-read\r\n\r\n"))
-    // Stay open until the client goes away: close-mid-stream is the client's
-    // move to make, and this read is how the server learns it was made.
-    SocketInputStream in = peer.getInputStream()
-    while (in.read() >= 0) {}
-    peer.close()
+    sent.countDown()
+    try {
+      if (!closed.await(10000L)) {
+        throw new AssertionError("client did not close the event stream")
+      }
+      // Closing with unread bytes can deliver a reset instead of FIN. Only
+      // accept that after close; a timeout is a separate exception and fails.
+      SocketInputStream in = peer.getInputStream()
+      try {
+        while (in.read() >= 0) {}
+      } catch (SocketException reset) {}
+    } finally {
+      peer.close()
+    }
   }
 
   private void pause() {
@@ -137,7 +146,11 @@ class T348 {
       show("event" + (i + 1), source.next())
     }
     System.out.println("last-id=" + source.getLastEventId() + " retry=" + source.getRetryMs())
+    if (!script.sent.await(10000L)) {
+      throw new AssertionError("server did not send the unread event")
+    }
     source.close()
+    script.closed.countDown()
     System.out.println("after-close -> " + source.next())
     System.out.println("closed=" + source.isClosed())
 
