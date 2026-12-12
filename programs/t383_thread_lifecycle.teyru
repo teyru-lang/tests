@@ -1,0 +1,27 @@
+class ThreadLifecycle {
+  public static void main(String[] args) throws Exception {
+    Thread t = new Thread(() -> System.out.println("once"))
+    try {
+      t.join(-1L)
+    } catch (IllegalArgumentException e) {
+      System.out.println(e.getMessage())
+    }
+    t.join(0L)
+    t.start()
+    t.join()
+    try {
+      t.start()
+    } catch (IllegalThreadStateException expected) {
+      System.out.println("already started")
+    } catch (IllegalStateException incorrect) {
+      System.out.println("wrong exception")
+    }
+    try {
+      t.join(Long.MIN_VALUE)
+    } catch (IllegalArgumentException e) {
+      System.out.println(e.getMessage())
+    }
+    t.join(Long.MAX_VALUE)
+    System.out.println(t.isAlive())
+  }
+}

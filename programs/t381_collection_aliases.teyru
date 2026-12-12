@@ -1,0 +1,31 @@
+import java.util.*
+
+class CollectionAliases {
+  static void values(Map<String, String> map) {
+    map.put("a", "match")
+    map.put("b", "keep")
+    map.put("c", "match")
+    map.put("d", null)
+    map.put("e", null)
+    List<String> targets = new ArrayList<String>()
+    targets.add("match")
+    targets.add(null)
+    System.out.println(map.values().removeAll(targets))
+    System.out.println(map.size() + ":" + map.get("b"))
+    System.out.println(map.values().removeAll(targets))
+    map.put("a", "keep")
+    System.out.println(map.values().removeAll(map.values()))
+    System.out.println(map.isEmpty())
+  }
+
+  public static void main(String[] args) {
+    values(new HashMap<String, String>())
+    values(new LinkedHashMap<String, String>())
+    values(new TreeMap<String, String>())
+    StringJoiner joiner = new StringJoiner(",", "[", "]")
+    System.out.println(joiner.merge(joiner))
+    joiner.add("a").add("b")
+    System.out.println(joiner.merge(joiner))
+    System.out.println(joiner.length())
+  }
+}

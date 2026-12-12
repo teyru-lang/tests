@@ -1,0 +1,14 @@
+class JsonArraySelfAdd {
+  public static void main(String[] args) {
+    JsonArray data = new JsonArray()
+    data.addAll(data)
+    System.out.println(data.size())
+    data.add("item")
+    JsonObject entry = new JsonObject()
+    data.add(entry)
+    data.addAll(data)
+    System.out.println(data.size())
+    System.out.println(data.get(2).getAsString())
+    System.out.println(data.get(1) == data.get(3))
+  }
+}

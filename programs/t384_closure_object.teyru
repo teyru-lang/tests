@@ -1,0 +1,18 @@
+class ClosureObject {
+  static void ping() {
+    System.out.println("called")
+  }
+
+  static void verify(Runnable fn) {
+    Object o = fn
+    System.out.println(o.getClass().getSuperclass() == Object.class)
+    System.out.println(o.equals(o))
+    System.out.println(o.hashCode() == o.hashCode())
+    fn.run()
+  }
+
+  public static void main(String[] args) {
+    verify(() -> ping())
+    verify(ClosureObject::ping)
+  }
+}

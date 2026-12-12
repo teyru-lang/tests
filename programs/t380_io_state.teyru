@@ -1,0 +1,44 @@
+// Teyru's line reader and native stream adapters share byte-array range rules.
+class IoState {
+  public static void main(String[] args) throws Exception {
+    ByteArrayInputStream lines = new ByteArrayInputStream("a\rbc".getBytes())
+    System.out.println(lines.readln())
+    System.out.println(lines.available())
+    lines.mark(2)
+    lines.skip(1)
+    System.out.println(lines.read())
+    lines.reset()
+    System.out.println(lines.read())
+    byte[] b = new byte[2]
+    ProcInputStream in = new ProcInputStream(-1)
+    ProcOutputStream out = new ProcOutputStream(-1)
+    SocketInputStream socket = new SocketInputStream(null)
+    System.out.println(in.read(b, 2, 0))
+    out.write(b, 2, 0)
+    System.out.println(socket.read(b, 2, 0))
+    try {
+      in.read(b, Integer.MAX_VALUE, 2);
+    } catch (IndexOutOfBoundsException e) {
+      System.out.println("pipe read");
+    }
+    try {
+      out.write(b, Integer.MAX_VALUE, 2);
+    } catch (IndexOutOfBoundsException e) {
+      System.out.println("pipe write");
+    } catch (Exception e) {
+      System.out.println("unexpected write");
+    }
+    try {
+      socket.read(b, Integer.MAX_VALUE, 2);
+    } catch (IndexOutOfBoundsException e) {
+      System.out.println("socket read");
+    } catch (NullPointerException e) {
+      System.out.println("unexpected read");
+    }
+    try {
+      StandardCharsets.decode(b, Integer.MAX_VALUE, 2, StandardCharsets.UTF_16);
+    } catch (IndexOutOfBoundsException e) {
+      System.out.println(e.getClass().getName());
+    }
+  }
+}

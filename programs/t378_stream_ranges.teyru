@@ -1,0 +1,44 @@
+import java.io.*
+
+class StreamRanges {
+  public static void main(String[] args) throws Exception {
+    byte[] a = { 10, 20, 30 }
+    byte[] dst = new byte[2]
+    ByteArrayInputStream in = new ByteArrayInputStream(a)
+    System.out.println(in.read(dst, 2, 0))
+    try {
+      in.read(dst, Integer.MAX_VALUE, 1);
+    } catch (IndexOutOfBoundsException e) {
+      System.out.println(in.available());
+    }
+    DataInputStream data = new DataInputStream(in)
+    try {
+      data.readFully(dst, Integer.MAX_VALUE, 1);
+    } catch (IndexOutOfBoundsException e) {
+      System.out.println(in.available());
+    }
+    System.out.println(in.read())
+    System.out.println(in.skip(100))
+    System.out.println(in.read(dst, 0, 0))
+    try {
+      in.read(dst, 2, 1);
+    } catch (IndexOutOfBoundsException e) {
+      System.out.println("range before EOF");
+    }
+    ByteArrayOutputStream out = new ByteArrayOutputStream()
+    out.write(42)
+    try {
+      out.write(a, 3, 1);
+    } catch (IndexOutOfBoundsException e) {
+      System.out.println(out.size());
+    }
+    DataOutputStream sink = new DataOutputStream(out)
+    try {
+      sink.write(a, -1, 1);
+    } catch (IndexOutOfBoundsException e) {
+      System.out.println(sink.size());
+    }
+    sink.write(a, 1, 2)
+    System.out.println(out.size() + ":" + sink.size())
+  }
+}
